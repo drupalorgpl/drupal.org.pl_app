@@ -9,7 +9,7 @@ import { expectNoErrorText, expectNoPhpErrors, lastLogId } from '../support/site
 /** Public pages of views and routes of drupal_config/sync. */
 const PAGES = ['/blog', '/partners'];
 /** The site-wide contact form, or null for a site without one. */
-const CONTACT: string | null = '/contact';
+const CONTACT: string | null = '/contact/feedback';
 /** ddev build sets this password of admin. */
 const ADMIN = { name: 'admin', pass: '123' };
 
