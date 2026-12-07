@@ -1,0 +1,12 @@
+uuid: a7326286-ecc3-4197-8be0-22a40a775c3b
+langcode: pl
+status: true
+dependencies:
+  module:
+    - search_help
+id: help_search
+label: Help
+path: help
+weight: 0
+plugin: help_search
+configuration: {  }

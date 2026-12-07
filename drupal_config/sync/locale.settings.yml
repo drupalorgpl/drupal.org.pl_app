@@ -1,6 +1,5 @@
 _core:
   default_config_hash: cSdYeE-_AQETCNZnl8BMFS9-sVn5--VzAYILkpPBUbM
-langcode: pl
 cache_strings: true
 translate_english: false
 javascript:
@@ -12,5 +11,4 @@ translation:
   overwrite_customized: false
   overwrite_not_customized: true
   update_interval_days: 0
-  path: sites/default/files/translations
   import_enabled: true

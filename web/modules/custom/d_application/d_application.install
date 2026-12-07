@@ -10,6 +10,7 @@ use Drupal\paragraphs\Entity\Paragraph;
  */
 function d_application_install() {
   \Drupal::service('module_installer')->install(['eu_cookie_compliance'], TRUE);
+  $extensionPathResolver = \Drupal::service('extension.path.resolver');
 
   $config_factory = \Drupal::configFactory();
   $config_factory->getEditable('eu_cookie_compliance.settings')
@@ -35,7 +36,7 @@ function d_application_install() {
       "value" => 'Polityka prywatności',
     ],
     'field_d_long_text' => [
-      "value" => twig_render_template(drupal_get_path('module', 'd_application') . '/templates/privacy_policy.html.twig', []),
+      "value" => twig_render_template($extensionPathResolver->getPath('module', 'd_application') . '/templates/privacy_policy_pl.html.twig', []),
       "format" => "full_html",
     ],
   ]);
@@ -88,4 +89,26 @@ function d_application_update_8003() {
 function d_application_update_8004() {
   $updater = \Drupal::service('d_update');
   $updater->checklist()->markAllUpdates();
+}
+
+/**
+ * Uninstall modules that are no longer needed.
+ */
+function d_application_update_8005() {
+    $modules = ['d_application_api', 'system_status'];
+    \Drupal::service('module_installer')->uninstall($modules, TRUE);
+}
+
+/**
+ * Remove orphaned schema entries for modules missing from the codebase.
+ */
+function d_application_update_8006() {
+  $orphaned = [
+    'advagg',
+    'advagg_css_minify',
+    'advagg_js_minify',
+    'advagg_mod',
+    'system_status',
+  ];
+  \Drupal::keyValue('system.schema')->deleteMultiple($orphaned);
 }

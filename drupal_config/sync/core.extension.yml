@@ -1,20 +1,14 @@
 _core:
   default_config_hash: R4IF-ClDHXxblLcG0L7MgsLvfBIMAvi_skumNFQwkDc
-langcode: pl
 module:
   admin_toolbar: 0
   admin_toolbar_search: 0
   admin_toolbar_tools: 0
-  advagg: 0
-  advagg_css_minify: 0
-  advagg_js_minify: 0
-  advagg_mod: 0
   block: 0
   block_content: 0
   breakpoint: 0
   checklistapi: 0
-  ckeditor: 0
-  color: 0
+  ckeditor5: 0
   colorbox: 0
   config: 0
   config_update: 0
@@ -23,7 +17,6 @@ module:
   contextual: 0
   ctools: 0
   d_application: 0
-  d_application_api: 0
   d_block: 0
   d_block_field: 0
   d_blog: 0
@@ -31,6 +24,7 @@ module:
   d_color: 0
   d_content: 0
   d_content_init: 0
+  d_demo: 0
   d_geysir: 0
   d_lang_dropdown: 0
   d_media: 0
@@ -60,6 +54,7 @@ module:
   dblog: 0
   dynamic_page_cache: 0
   editor: 0
+  entity: 0
   entity_reference_display: 0
   entity_reference_revisions: 0
   features: 0
@@ -78,6 +73,7 @@ module:
   lazy: 0
   link: 0
   link_attributes: 0
+  link_attributes_menu_link_content: 0
   linkit: 0
   locale: 0
   media: 0
@@ -87,28 +83,32 @@ module:
   metatag: 0
   metatag_open_graph: 0
   mysql: 0
+  mysql57: 0
   node: 0
   options: 0
   page_cache: 0
   path: 0
   path_alias: 0
+  phpass: 0
   rdf: 0
   redirect: 0
   responsive_image: 0
   search: 0
+  search_help: 0
+  search_node: 0
   shortcut: 0
   simple_sitemap: 0
   smtp: 0
   svg_image: 0
   svg_image_responsive: 0
   system: 0
-  system_status: 0
   taxonomy: 0
   text: 0
   token: 0
   toolbar: 0
   tvi: 0
   update: 0
+  upgrade_status: 0
   user: 0
   views_ui: 0
   we_megamenu: 0
@@ -122,5 +122,5 @@ module:
 theme:
   droopler_theme: 0
   droopler_subtheme: 0
-  seven: 0
+  claro: 0
 profile: droopler
