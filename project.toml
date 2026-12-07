@@ -6,7 +6,6 @@ production = "master"
 integration = "develop"
 lead = "krystian"
 
-server = "devh-01.dptsys.net"
 site = "drupal.org.pl"
 
 url = "https://drupal.org.pl"
