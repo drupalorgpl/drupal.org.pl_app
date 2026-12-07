@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+## Description: Download the sanitised production database from the dev server into .ddev/db-dumps/database.sql.gz.
+## Usage: download-db
+## Example: "ddev download-db"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin download-db
+std_no_arguments "$@"
+
+std_download db/database.sql.gz .ddev/db-dumps/database.sql.gz
+gzip -t "${DDEV_APPROOT}/.ddev/db-dumps/database.sql.gz" \
+  || std_fail ".ddev/db-dumps/database.sql.gz is not a whole gzip file."

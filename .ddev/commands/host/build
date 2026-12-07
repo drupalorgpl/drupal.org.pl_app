@@ -1,33 +1,25 @@
 #!/usr/bin/env bash
 
-# Include essentials file(s).
-source "${DDEV_APPROOT}/.ddev/commands/host/_bash/bash"
+## Description: Build the site from scratch on the dumps: composer install, settings.php, theme, restore files and database, drush deploy.
+## Usage: build
+## Example: "ddev build"
 
-# Start counting time from the script.
-ddev_start=$(date +%s)
+# The published dump is sanitised already. web/sites/default is not tracked, so the build
+# puts .ddev/droptica/settings.php there; it includes the settings.ddev.php of DDEV.
 
-# Import database and files from local dump.
-run_and_check "ddev db-restore" "$@"
-run_and_check "ddev files-import" "$@"
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin build
+std_no_arguments "$@"
 
-# Copy settings from build dir to app dir.
-run_and_check "cp -r ${DDEV_APPROOT}/.ddev/droptica/settings.php ${DDEV_APPROOT}/web/sites/default/settings.php"
+ddev composer install --no-interaction
+cp "${DDEV_APPROOT}/.ddev/droptica/settings.php" "${DDEV_APPROOT}/web/sites/default/settings.php"
+ddev theme
 
-# Composer install with styles.
-run_and_check "ddev composer install" "$@"
-run_and_check "ddev theme" "$@"
+ddev restore-files
+ddev restore-db
 
-# Default build procedure.
-run_and_check "ddev drush deploy -y" "$@"
-
-# Update admin account.
-update_admin_account
-
-# Determinate time when script ended.
-ddev_end=$(date +%s)
-ddev_total=$((ddev_end - ddev_start))
-
-# Print last project info.
-printf "%s[%s] %sBuild completed in %s%s%s.\n" "${aqua}" "${DDEV_SITENAME_APP}" "${no_color}" "${lime}" "$(calc_time $ddev_total)" "${no_color}"
-printf "%s[%s] %sYou may now log-in with %sadmin:123%s account.\n" "${aqua}" "${DDEV_SITENAME_APP}" "${no_color}" "${lime}" "${no_color}"
-printf "%s[%s] %sOpen it by clicking on this link %shttps://%s.%s:%s%s\n" "${aqua}" "${DDEV_SITENAME_APP}" "${no_color}" "${link}" "${DDEV_SITENAME}" "${DDEV_TLD}" "${DDEV_ROUTER_HTTPS_PORT}" "${no_color}"
+ddev drush deploy -y
+# A known local login for the admin account.
+ddev drush user:password admin 123 --quiet

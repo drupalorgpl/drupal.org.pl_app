@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The subject of every commit starts with a ticket of the project: "DEMO-12: Fix the form".
+# Without a ticket the number is 0: "DEMO-0: Fix the form". The keys are the top-level
+# `jira = [...]` of project.toml at the root of the repository, next to the .ddev of this hook
+# (such as app/), or of the wrapper when an app submodule has none (schema:
+# tools/lib/project.md). The same file in every project: change it in tools/ddev-standard of
+# client_team_hania.
+set -euo pipefail
+
+subject="$(head -n 1 "$1")"
+case "${subject}" in
+  "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+root="$(git rev-parse --show-toplevel)"
+wrapper="$(git rev-parse --show-superproject-working-tree)"
+# The project of this hook: the folder that holds its .ddev, such as app/ of the repository.
+hook="./${BASH_SOURCE[0]}"
+file="${root}/project.toml"
+[ -f "${file}" ] || file="${hook%/.ddev/*}/project.toml"
+[ -f "${file}" ] || file="${wrapper:-${root}}/project.toml"
+if [ ! -f "${file}" ]; then
+  echo "E: ${file} is missing: the commit-msg hook reads the Jira key from it." >&2
+  exit 2
+fi
+
+keys="$(awk -v q="'" '
+  /^[[:space:]]*\[/ { exit }
+  /^[[:space:]]*jira[[:space:]]*=/ {
+    sub(/^[^=]*=/, "")
+    while (match($0, "\"[A-Z][A-Z0-9]+\"|" q "[A-Z][A-Z0-9]+" q)) {
+      if (index(substr($0, 1, RSTART - 1), "#")) break
+      print substr($0, RSTART + 1, RLENGTH - 2)
+      $0 = substr($0, RSTART + RLENGTH)
+    }
+    exit
+  }' "${file}" | paste -sd '|' -)"
+if [ -z "${keys}" ]; then
+  echo "E: ${file} sets no top-level jira = [...]." >&2
+  exit 2
+fi
+
+if ! grep -Eq "^(${keys})-[0-9]+: .+" <<< "${subject}"; then
+  first="${keys%%|*}"
+  {
+    echo "E: the commit subject must start with a ticket, such as \"${first}-12: Fix the form\"."
+    echo "E: without a ticket use ${first}-0. Got: ${subject}"
+  } >&2
+  exit 1
+fi

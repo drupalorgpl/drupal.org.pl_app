@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Points git at the hooks of the project: the repository at .ddev/scripts/git and, where
+# the app is a repository of its own, the app at .ddev/scripts/git/app. Run by ddev start.
+# The same file in every project: change it in tools/ddev-standard of client_team_hania.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+# shellcheck source=/dev/null
+source .ddev/commands/common/lib.sh
+
+# A relative hooksPath starts at the root of the repository, and .ddev may sit in a folder.
+git config core.hooksPath "$(git rev-parse --show-prefix).ddev/scripts/git"
+if [ "${STD_APP_DIR}" != "." ] && [ -e "${STD_APP_DIR}/.git" ]; then
+  up="$(sed -E 's#[^/]+#..#g' <<< "${STD_APP_DIR}")"
+  git -C "${STD_APP_DIR}" config core.hooksPath "${up}/.ddev/scripts/git/app"
+fi

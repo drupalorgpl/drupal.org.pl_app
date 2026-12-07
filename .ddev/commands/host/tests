@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+
+## Description: Tests of the project: PHPUnit of the custom code, when it has tests, and the Playwright smoke tests. Result 0 green, 1 a test failed, 2 a part could not run.
+## Usage: tests [--junit <dir>]
+## Example: "ddev tests", "ddev tests --junit tmp/jenkins-junit" (JUnit reports copied there)
+
+# Runs on the site as it is: Jenkins Development/tests builds it on the sanitised data
+# first. 2 wins over 1. DDEV turns every non-zero exit of a custom command into 1, so with
+# --junit the result also goes to <dir>/exit-code.
+
+set -uo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin tests
+
+PHPUNIT_LIMIT=900
+
+junit=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --junit) junit="${2:-}"; [ -n "${junit}" ] || std_stop "--junit needs a directory."; shift 2 ;;
+    --junit=*) junit="${1#--junit=}"; shift ;;
+    *) std_stop "unknown argument '$1'. Usage: ddev tests [--junit <dir>]" ;;
+  esac
+done
+
+out="tmp/tests"
+rm -rf "${DDEV_APPROOT:?}/${out}"
+mkdir -p "${DDEV_APPROOT}/${out}"
+status=0
+summary=""
+# Records one part: name, exit code, expected report (relative to the project).
+record() {
+  local name="$1" rc="$2" report="$3" result word
+  if [ -z "$(ls -A "${DDEV_APPROOT}/${report}" 2> /dev/null)" ]; then result=2
+  elif [ "${rc}" = 0 ]; then result=0
+  elif [ "${rc}" = 1 ]; then result=1
+  else result=2
+  fi
+  case "${result}" in 0) word=passed ;; 1) word=failed ;; *) word="could not run" ;; esac
+  summary+="${name}: ${word} (exit ${rc})"$'\n'
+  if [ "${result}" -gt "${status}" ]; then status="${result}"; fi
+}
+
+# PHPUnit unit and kernel tests of the custom modules and themes, with the runner of core
+# on SQLite: exit 1 failures, 2 errors in tests, 3 the runner failed, 124 the time limit.
+dirs=""
+for dir in web/modules/custom web/themes/custom; do
+  if [ -n "$(find "${DDEV_APPROOT}/${dir}" -name '*Test.php' -path '*/tests/*' 2> /dev/null | head -1)" ]; then
+    dirs+=" ${dir#web/}"
+  fi
+done
+if [ -z "${dirs}" ]; then
+  summary+="PHPUnit: the custom code has no tests"$'\n'
+else
+  rc=0
+  # shellcheck disable=SC2086
+  ddev exec "rm -f /tmp/tests.sqlite; for d in ${dirs}; do timeout ${PHPUNIT_LIMIT} php web/core/scripts/run-tests.sh --sqlite /tmp/tests.sqlite --dburl sqlite://localhost//tmp/tests.sqlite --non-html --suppress-deprecations --concurrency \$(nproc) --types PHPUnit-Unit,PHPUnit-Kernel --directory \$d --xml /var/www/html/${out}/phpunit || exit \$?; done" \
+    > "${DDEV_APPROOT}/${out}/phpunit.log" 2>&1 || rc=$?
+  [ "${rc}" = 2 ] && rc=1
+  record "PHPUnit" "${rc}" "${out}/phpunit"
+  grep -E "^Wall time|failed|exit code" "${DDEV_APPROOT}/${out}/phpunit.log" || true
+fi
+
+rc=0
+CI=1 ddev e2e || rc=$?
+record "Playwright smoke" "${rc}" "tmp/e2e/results/junit.xml"
+
+if [ -n "${junit}" ]; then
+  mkdir -p "${junit}"
+  cp -R "${DDEV_APPROOT}/${out}/phpunit" "${junit}/" 2> /dev/null || true
+  cp "${DDEV_APPROOT}/tmp/e2e/results/junit.xml" "${junit}/e2e.xml" 2> /dev/null || true
+  echo "${status}" > "${junit}/exit-code"
+fi
+
+printf '\n%s' "${summary}"
+exit "${status}"

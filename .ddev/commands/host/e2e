@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+## Description: Run the Playwright smoke tests (tests/e2e): runner in web, headless browser in the playwright service.
+## Usage: e2e [playwright test args]
+## Example: "ddev e2e", "ddev e2e -g contact", "CI=1 ddev e2e" (JUnit report in tmp/e2e/results)
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin e2e
+
+ROOT="${DDEV_APPROOT:?run through ddev}"
+COMPOSE="${ROOT}/.ddev/docker-compose.playwright.yaml"
+PKG="${ROOT}/tests/e2e/package.json"
+CONTAINER="ddev-${DDEV_SITENAME}-playwright"
+
+# The image, run-server and @playwright/test are one version (client and server protocol).
+image_v="$(grep -Eo 'mcr.microsoft.com/playwright:v[0-9.]+' "${COMPOSE}" | head -1 | sed 's/.*:v//')"
+server_v="$(grep -Eo 'playwright@[0-9.]+ run-server' "${COMPOSE}" | head -1 | sed -E 's/playwright@([0-9.]+).*/\1/')"
+client_v="$(grep -Eo '"@playwright/test": *"[0-9.]+"' "${PKG}" | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+')"
+if [ -z "${image_v}" ] || [ "${image_v}" != "${server_v}" ] || [ "${image_v}" != "${client_v}" ]; then
+  std_stop "Playwright versions differ: image ${image_v:-?}, run-server ${server_v:-?}, @playwright/test ${client_v:-?}."
+fi
+
+if [ "$(docker inspect -f '{{.State.Running}}' "${CONTAINER}" 2> /dev/null || true)" != "true" ]; then
+  echo "Starting the playwright service (ddev start --profiles=e2e)."
+  ddev start --profiles=e2e
+fi
+# shellcheck disable=SC2016
+ddev exec 'for i in $(seq 1 60); do curl -s -o /dev/null http://playwright:3000/ && exit 0; sleep 1; done; exit 1' \
+  || std_stop "the browser server ws://playwright:3000/ does not answer after 60 s: docker logs ${CONTAINER}."
+
+# npm packages in the web container, only when the lock file changed.
+# shellcheck disable=SC2016
+ddev exec --dir /var/www/html/tests/e2e '
+  if [ ! -f node_modules/.install-stamp ] || [ package-lock.json -nt node_modules/.install-stamp ]; then
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund && touch node_modules/.install-stamp
+  fi'
+
+args=""
+for a in "$@"; do args+=" $(printf '%q' "${a}")"; done
+rm -rf "${ROOT}/tmp/e2e/results"
+ddev exec --dir /var/www/html/tests/e2e "CI=${CI:-} PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npx playwright test${args}"

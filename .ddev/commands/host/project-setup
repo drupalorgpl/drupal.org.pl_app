@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+## Description: First setup of a checkout: ddev download-data, ddev start, ddev build.
+## Usage: project-setup
+## Example: "ddev project-setup"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin project-setup
+std_no_arguments "$@"
+
+# A project that keeps its DDEV environment in a tracked file names it in STD_ENV_FILE. A
+# .ddev/.env that exists is the developer's own and stays.
+if [ -n "${STD_ENV_FILE:-}" ] && [ ! -e "${DDEV_APPROOT}/.ddev/.env" ]; then
+  cp "${DDEV_APPROOT}/${STD_ENV_FILE}" "${DDEV_APPROOT}/.ddev/.env" \
+    || std_stop "could not copy ${STD_ENV_FILE} to .ddev/.env."
+fi
+
+ddev download-data
+ddev start -y
+ddev build

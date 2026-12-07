@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+## Description: Download the files of the sanitised production copy from the dev server into .ddev/file-dumps.
+## Usage: download-files
+## Example: "ddev download-files"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin download-files
+std_no_arguments "$@"
+
+if [ "${STD_FILES}" != tree ]; then
+  echo "Files of this project: ${STD_FILES}. Nothing to download."
+  exit 0
+fi
+
+# Each entry: <folder on the dev server>:<name in .ddev/file-dumps>:<folder of the site>
+for entry in "${STD_TREES[@]}"; do
+  IFS=: read -r source name _ <<< "${entry}"
+  std_download_tree "${source}" ".ddev/file-dumps/${name}"
+done

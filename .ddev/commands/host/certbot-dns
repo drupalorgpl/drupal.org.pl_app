@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+
+## Description: Ask Let's Encrypt for a certificate of the project by DNS-01 on Cloudflare and copy it to .ddev/custom_certs.
+## Usage: certbot-dns <email> [cloudflare_token] [propagation_seconds]
+## Example: "CLOUDFLARE_API_TOKEN=... ddev certbot-dns devops@droptica.com"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin certbot-dns
+
+usage="Usage: ddev certbot-dns <email> [cloudflare_token] [propagation_seconds]"
+[ "$#" -ge 1 ] && [ "$#" -le 3 ] || std_stop "${usage}"
+email="$1"
+token="${2:-${CLOUDFLARE_API_TOKEN:-}}"
+propagation="${3:-${CLOUDFLARE_PROPAGATION_SECONDS:-60}}"
+[ -n "${token}" ] || std_stop "no Cloudflare token: set CLOUDFLARE_API_TOKEN or give it as the second argument."
+
+certs="${DDEV_APPROOT}/.ddev/custom_certs"
+name="${DDEV_SITENAME}.${DDEV_TLD}"
+mkdir -p "${certs}"
+
+# The token goes to certbot in a file only this user reads, removed when the command ends.
+credentials="$(mktemp -d)"
+std_on_exit 'rm -rf "${credentials}"'
+(umask 077 && echo "dns_cloudflare_api_token = ${token}" > "${credentials}/cloudflare.ini")
+
+# The names: the project, www as always, and the hosts of project.toml not already there.
+domains="-d ${name} -d www.${name}"
+for host in ${STD_HOSTS[@]+"${STD_HOSTS[@]}"}; do
+  [ "${host}" = www ] || domains="${domains} -d ${host}.${name}"
+done
+
+# certbot keeps a certificate that is not due for renewal and exits 0.
+docker run --rm -i --entrypoint /bin/sh \
+  -v "${certs}":/etc/letsencrypt \
+  -v "${credentials}":/etc/letsencrypt/cloudflare \
+  certbot/certbot << CERTBOT || std_fail "certbot got no certificate for ${name}."
+pip install --quiet --root-user-action=ignore certbot-dns-cloudflare
+certbot certonly --cert-name ${name} --dns-cloudflare \
+  --dns-cloudflare-credentials /etc/letsencrypt/cloudflare/cloudflare.ini \
+  --dns-cloudflare-propagation-seconds ${propagation} \
+  --agree-tos --no-eff-email --keep-until-expiring --expand --non-interactive \
+  -m ${email} ${domains}
+CERTBOT
+
+# The container writes as root where Docker runs as root: copy the pair to the names
+# DDEV reads, with sudo only when this user cannot read it, and own the copies.
+put() {
+  cp "$1" "$2" 2> /dev/null || { sudo cp "$1" "$2" && sudo chown "$(id -un):$(id -gn)" "$2"; }
+}
+put "${certs}/live/${name}/fullchain.pem" "${certs}/${DDEV_SITENAME}.crt" \
+  && put "${certs}/live/${name}/privkey.pem" "${certs}/${DDEV_SITENAME}.key" \
+  || std_fail "could not copy the certificate of ${name} to .ddev/custom_certs."
+echo "Certificate of ${name}: .ddev/custom_certs/${DDEV_SITENAME}.crt and .key"

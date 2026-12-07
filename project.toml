@@ -10,5 +10,7 @@ server = "devh-01.dptsys.net"
 
 site = "drupal.org.pl"
 prefix = "10091913"
+# The public files as a folder: /opt/internal/drupal.org.pl/tree/files.
+trees = ["tree/files:files:web/sites/default/files"]
 
 url = "https://drupal.org.pl"

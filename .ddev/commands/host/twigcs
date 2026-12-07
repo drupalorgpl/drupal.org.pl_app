@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+
+## Description: Lint the Twig templates with vendor/bin/twig-cs-fixer and the .twig-cs-fixer.php of the app root, or fix them.
+## Usage: twigcs [fix]
+## Example: "ddev twigcs", "ddev twigcs fix"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin twigcs
+
+case "${1:-}" in
+  "") action=lint ;;
+  fix) action=fix ;;
+  *) std_stop "unknown argument '$1'. Usage: ddev twigcs [fix]" ;;
+esac
+[ "$#" -le 1 ] || std_stop "too many arguments. Usage: ddev twigcs [fix]"
+
+# twig-cs-fixer: 0 clean, 1 findings, other codes it could not run.
+code=0
+std_vendor twig-cs-fixer "${action}" || code=$?
+case "${code}" in
+  0 | 1) exit "${code}" ;;
+  *) exit 2 ;;
+esac

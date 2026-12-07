@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+## Description: Import .ddev/db-dumps/database.sql.gz into the local database.
+## Usage: restore-db
+## Example: "ddev restore-db"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin restore-db
+std_no_arguments "$@"
+
+std_need_dump .ddev/db-dumps/database.sql.gz download-db
+gzip -t "${DDEV_APPROOT}/.ddev/db-dumps/database.sql.gz" \
+  || std_stop ".ddev/db-dumps/database.sql.gz is not a whole gzip file: run ddev download-db."
+ddev import-db --database=db --file="${DDEV_APPROOT}/.ddev/db-dumps/database.sql.gz"

@@ -1,0 +1,30 @@
+# Headless browser server for the Playwright smoke tests (tests/e2e, `ddev e2e`).
+#
+# This container runs only the browser (`playwright run-server`). The test runner runs in
+# the web container, where drush is, and connects to ws://playwright:3000/.
+#
+# Keep in sync: the image tag, the run-server version below and "@playwright/test" in
+# tests/e2e/package.json are the same version (`ddev e2e` checks it). After a bump:
+# change all three, then `ddev restart --profiles=e2e`.
+#
+# Compose profile "e2e": a plain `ddev start` neither pulls nor starts this image;
+# `ddev e2e` runs `ddev start --profiles=e2e`.
+
+services:
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.64.1-noble
+    profiles: ["e2e"]
+    container_name: ddev-${DDEV_SITENAME}-playwright
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: $DDEV_APPROOT
+    # The primary host name of the site resolves to the DDEV router (HTTPS, the same
+    # origin as in a browser of a developer).
+    external_links:
+      - "ddev-router:${DDEV_SITENAME}.${DDEV_TLD}"
+    working_dir: /home/pwuser
+    user: pwuser
+    command: npx -y playwright@1.64.1 run-server --port 3000 --host 0.0.0.0
+    expose:
+      - "3000"
+    restart: "no"

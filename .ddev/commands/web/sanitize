@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+
+## Description: Sanitise the local database: e-mail addresses, passwords and names of the accounts, sessions, the log, and the tables of messages, submissions and orders the site has. With --check nothing changes: it says whether the site is sanitised.
+## Usage: sanitize [--check]
+## Example: "ddev sanitize", "ddev sanitize --check"
+## Flags: [{"Name":"check","Usage":"Change nothing: exit 0 when the site is sanitised, 1 when it is not"}]
+
+# Jenkins Development/download-data runs it on the production dump before it publishes the
+# dump. uid 1 and the account named admin keep their names: ddev build sets the password
+# of admin.
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin sanitize
+
+check=0
+case "${1:-}" in
+  "") ;;
+  --check) check=1 ;;
+  *) std_stop "unknown argument '$1'. Usage: ddev sanitize [--check]" ;;
+esac
+[ "$#" -le 1 ] || std_stop "too many arguments. Usage: ddev sanitize [--check]"
+
+cd /var/www/html
+
+# Tables of personal data a module of the site may have. Each one that exists is emptied.
+PERSONAL='^(watchdog|flood|sessions|key_value_expire|ban_ip|contact_message.*|webform_submission.*|commerce_order.*|commerce_payment.*|commerce_log|commerce_shipment.*|profile.*)$'
+
+tables() {
+  drush sqlq "SHOW TABLES" | grep -E "${PERSONAL}" || true
+}
+
+if [ "${check}" = 1 ]; then
+  real="$(drush sqlq "SELECT COUNT(*) FROM users_field_data WHERE uid > 0 AND (mail NOT LIKE 'user+%@example.com' OR init NOT LIKE 'user+%@example.com')" | tr -d '[:space:]')"
+  [ "${real}" = 0 ] || std_fail "${real} accounts keep an address of production."
+  named="$(drush sqlq "SELECT COUNT(*) FROM users_field_data WHERE uid > 1 AND name <> 'admin' AND name NOT LIKE 'user%\\_san'" | tr -d '[:space:]')"
+  [ "${named}" = 0 ] || std_fail "${named} accounts keep their name of production."
+  for table in $(tables); do
+    # The log and the expiring store fill again while this check runs drush.
+    case "${table}" in watchdog | key_value_expire | sessions | flood) continue ;; esac
+    rows="$(drush sqlq "SELECT COUNT(*) FROM ${table}" | tr -d '[:space:]')"
+    [ "${rows}" = 0 ] || std_fail "table ${table} keeps ${rows} rows of production."
+  done
+  echo "The site is sanitised."
+  exit 0
+fi
+
+drush -y sql:sanitize --sanitize-email=user+%uid@example.com
+sql="UPDATE users_field_data SET init = mail WHERE uid > 0;"
+sql+=" UPDATE users_field_data SET name = CONCAT('user', uid, '_san') WHERE uid > 1 AND name <> 'admin';"
+emptied=0
+for table in $(tables); do
+  sql+=" TRUNCATE TABLE ${table};"
+  emptied=$((emptied + 1))
+done
+drush sqlq "${sql}"
+echo "Accounts sanitised, ${emptied} tables of personal data emptied."
+# Cache bins still hold pages rendered from the data of production.
+drush cr

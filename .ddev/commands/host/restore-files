@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+
+## Description: Put the files of .ddev/file-dumps into the local site as hard links: no second copy on the disk.
+## Usage: restore-files
+## Example: "ddev restore-files"
+## Files: tree
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin restore-files
+std_no_arguments "$@"
+
+# Each entry: <folder on the dev server>:<name in .ddev/file-dumps>:<folder of the site>
+for entry in "${STD_TREES[@]}"; do
+  IFS=: read -r _ name _ <<< "${entry}"
+  [ -d "${DDEV_APPROOT}/.ddev/file-dumps/${name}/" ] \
+    || std_stop ".ddev/file-dumps/${name} is missing: run ddev download-files."
+done
+# The site gets its own folder, each file a hard link to the dump. A file the site
+# deletes, replaces or adds changes nothing in the dump. What the site had before goes.
+for entry in "${STD_TREES[@]}"; do
+  IFS=: read -r _ name site <<< "${entry}"
+  dump="$(cd "${DDEV_APPROOT}/.ddev/file-dumps/${name}/" && pwd -P)"
+  mkdir -p "${DDEV_APPROOT}/${site}"
+  rsync -a --delete --link-dest="${dump}" "${dump}/" "${DDEV_APPROOT}/${site}/" \
+    || std_fail "could not put .ddev/file-dumps/${name} into ${site}."
+  echo "${site}: $(find "${DDEV_APPROOT}/${site}" -type f | wc -l | tr -d ' ') files"
+done

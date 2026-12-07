@@ -1,0 +1,10 @@
+{
+  "name": "site-e2e",
+  "private": true,
+  "description": "Playwright smoke tests of the site. Run with `ddev e2e`, or `ddev tests` for PHPUnit and these together.",
+  "type": "module",
+  "//": "Keep in sync: @playwright/test version = image tag and run-server version in .ddev/docker-compose.playwright.yaml.",
+  "devDependencies": {
+    "@playwright/test": "1.64.1"
+  }
+}
