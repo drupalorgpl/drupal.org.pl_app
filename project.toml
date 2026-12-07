@@ -1,0 +1,12 @@
+# Facts of this project for the team tools. Schema: tools/lib/project.md in droptica/client_team_hania.
+
+id = "DRP_ORGPL"
+jira = ["DRP"]
+production = "master"
+integration = "develop"
+lead = "krystian"
+
+server = "devh-01.dptsys.net"
+site = "drupal.org.pl"
+
+url = "https://drupal.org.pl"
