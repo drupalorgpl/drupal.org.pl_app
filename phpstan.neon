@@ -1,0 +1,14 @@
+parameters:
+  level: 6
+  paths:
+    - web/modules/custom
+    - web/themes/custom
+  ignoreErrors:
+    # https://www.drupal.org/docs/develop/development-tools/phpstan/handling-unsafe-usage-of-new-static
+    - "#^Unsafe usage of new static#"
+  excludePaths:
+    - */vendor/*
+    - */node_modules/*
+  # PHP of .ddev/config.yaml.
+  phpVersion: 80300
+  treatPhpDocTypesAsCertain: false
