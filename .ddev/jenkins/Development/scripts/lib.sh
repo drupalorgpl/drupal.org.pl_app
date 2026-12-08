@@ -135,7 +135,8 @@ ci_drupal_env() {
 # the site answers without basic auth. /.well-known stays open for the certificate. A
 # password goes to openssl on stdin, never on a command line, and only its hash is written.
 ci_basic_auth() {
-  rm -f .ddev/nginx/jenkins_htpasswd.conf .ddev/jenkins/.htpasswd
+  # rm -r: a bind mount of a missing file leaves a folder Docker made in its place.
+  rm -rf .ddev/nginx/jenkins_htpasswd.conf .ddev/jenkins/.htpasswd
   mkdir -p .ddev/jenkins .ddev/nginx
   if [ -s "${HTPASSWD_FILE:-}" ]; then
     install -m 0644 "${HTPASSWD_FILE}" .ddev/jenkins/.htpasswd
