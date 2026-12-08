@@ -4,8 +4,9 @@
 #
 # Builds the checkout of the workspace as the DDEV project <prefix>-tests on the sanitised
 # production data and runs `ddev tests` of the project. JUnit reports land in
-# tmp/jenkins-junit. Exit code of `ddev tests`: 0 green, 1 a test failed, 2 a part could
-# not run. DDEV is stopped when the script ends, under the same agent lock.
+# tmp/jenkins-junit, and with the commit they ran on in <data dir>/tests for the update tool.
+# Exit code of `ddev tests`: 0 green, 1 a test failed, 2 a part could not run. DDEV is
+# stopped when the script ends, under the same agent lock.
 #
 # Env:    WORKSPACE                   job workspace (set by Jenkins)
 #         CLOUDFLARE_API_TOKEN_DDEV   DNS-01 token for `ddev certbot-dns` (Jenkins credential)
@@ -36,4 +37,5 @@ ddev tests --junit tmp/jenkins-junit
 # DDEV turns every non-zero exit of a custom command into 1: the real one is in the file.
 code=$(cat tmp/jenkins-junit/exit-code 2>/dev/null || echo 2)
 echo "ddev tests: ${code}"
+ci_publish_tests
 exit "${code}"

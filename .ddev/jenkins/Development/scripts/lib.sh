@@ -26,7 +26,7 @@ CI_SUBDIR="$(git -C "$(dirname "${STD_PROJECT_FILE}")" rev-parse --show-prefix 2
 INTERNAL_ROOT="/opt/internal"
 # shellcheck disable=SC2034  # read by download-data.sh of the project
 INTERNAL_DIR="${INTERNAL_ROOT}/${BUILD_SITE}"
-AGENT_LOCK="${INTERNAL_ROOT}/.agent.lock"
+AGENT_LOCK="${AGENT_LOCK:-${INTERNAL_ROOT}/.agent.lock}"
 
 # One build at a time on the agent: every job that starts or stops a DDEV project or
 # cleans Docker waits here, up to four hours. The lock is held until the calling shell
@@ -64,6 +64,27 @@ ci_drop_dumps() {
     name="${tree#*:}"
     rm -f ".ddev/file-dumps/${name%%:*}"
   done
+}
+
+# The report of the tests (tmp/jenkins-junit) and the commit of the code they ran on, in
+# <data dir>/tests. The update tool of client_team_hania takes it in place of its own run
+# of the tests before an update on the same commit. A folder made beside it replaces the
+# old one, so a reader never sees half a report. A failure here fails no job.
+ci_publish_tests() {
+  local folder="${STD_DATA_DIR}/tests" new
+  [ -d tmp/jenkins-junit ] || return 0
+  # site-update runs its tests without the variables of TESTS_ENV_FILE, so a report made
+  # with them is no baseline for it.
+  [ ! -s "${TESTS_ENV_FILE:-}" ] || { echo "Tests report not published: run with TESTS_ENV_FILE."; return 0; }
+  if new="$(mktemp -d "${STD_DATA_DIR}/.tests.XXXXXX")" \
+    && cp -R tmp/jenkins-junit/. "${new}/" \
+    && git -C "${STD_APP_DIR}" rev-parse HEAD > "${new}/commit" \
+    && chmod 755 "${new}" && rm -rf "${folder}" && mv "${new}" "${folder}"; then
+    echo "Tests report published in ${folder}."
+    return 0
+  fi
+  [ -z "${new:-}" ] || rm -rf "${new}"
+  echo "W: the tests report was not published." >&2
 }
 
 # Runs a command, prints how long it took and returns its exit code.

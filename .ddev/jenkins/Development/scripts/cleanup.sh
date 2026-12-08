@@ -4,12 +4,16 @@
 #
 # Frees disk on the agent without touching the data of any project on it.
 #
-# Usage:  cleanup.sh images|volumes|disk
+# Usage:  cleanup.sh images|volumes|projects|disk
 #   images   images older than 14 days that no container uses, build cache older than 7 days
 #   volumes  a volume only when no container uses it, no DDEV project of the agent owns it
 #            and it is older than 30 days, never one of a docker compose project. Writes removed-volumes.txt and unused-volumes.txt
+#   projects the DDEV projects in the Development workspaces of this site that no standard job
+#            owns (scripts/stray-projects.py), written to stray-projects.txt. A dry run: exit 3
+#            when there is one. With DELETE it removes the listed projects named in DELETE
 #   disk     the disk, Docker and the largest folders. Exit 3 when the disk is over 80% full
 # Env:    WORKSPACE   job workspace (set by Jenkins)
+#         DELETE      projects: names from the list of a dry run, approved for removal
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -62,6 +66,37 @@ volumes() {
   cat unused-volumes.txt
 }
 
+projects() {
+  local development name reason folder approved
+  development="$(dirname "${WORKSPACE}")"
+  ci_lock
+  ddev list --json-output > ddev-projects.json
+  python3 -I "$(dirname "${BASH_SOURCE[0]}")/stray-projects.py" "${development}" < ddev-projects.json > stray-projects.txt
+  rm -f ddev-projects.json
+  if [ ! -s stray-projects.txt ]; then
+    echo "No DDEV project outside the standard jobs in ${development}."
+    return 0
+  fi
+  echo "DDEV projects outside the standard jobs in ${development} (name, reason, folder):"
+  cat stray-projects.txt
+  if [ -z "${DELETE:-}" ]; then
+    echo "Dry run: nothing removed. To remove them, run this job with DELETE set to the names above."
+    exit 3
+  fi
+  approved=" ${DELETE//,/ } "
+  while IFS=$'\t' read -r name reason folder; do
+    case "${approved}" in
+      *" ${name} "*) ;;
+      *) echo "Kept ${name}: not in DELETE."; continue ;;
+    esac
+    echo "Removing ${name} (${reason}, ${folder})"
+    ddev delete --omit-snapshot --yes "${name}" || ddev stop --unlist "${name}"
+  done < stray-projects.txt
+  for name in ${DELETE//,/ }; do
+    grep -q "^${name}"$'\t' stray-projects.txt || echo "${name} is not a project to remove: nothing done."
+  done
+}
+
 # A report: nothing in it fails the build but a full disk.
 disk() {
   set +e
@@ -74,6 +109,6 @@ disk() {
 }
 
 case "${1:-}" in
-  images | volumes | disk) "$1" ;;
-  *) echo "Usage: cleanup.sh images|volumes|disk" >&2; exit 2 ;;
+  images | volumes | projects | disk) "$1" ;;
+  *) echo "Usage: cleanup.sh images|volumes|projects|disk" >&2; exit 2 ;;
 esac
