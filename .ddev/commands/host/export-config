@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+
+## Description: Export the active config to drupal_config/sync; drupal_config/sync stays as it was when the export fails or cannot be trusted.
+## Usage: export-config
+## Example: "ddev export-config"
+
+# The site has no config_split and no config_ignore, so no exported file belongs to one
+# environment. The command refuses to run when either module is enabled. Caches are
+# rebuilt first: a restored production dump may carry a stale cache_config.
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin export-config
+std_no_arguments "$@"
+
+config_dir="${DDEV_APPROOT}/drupal_config/sync"
+snapshot="$(mktemp -d)"
+cp -Rp "${config_dir}/." "${snapshot}/"
+
+# Restored unless the export completed, also after an interrupt.
+exported=0
+finish() {
+  if [ "${exported}" != 1 ]; then
+    find "${config_dir:?}" -mindepth 1 -delete
+    cp -Rp "${snapshot}/." "${config_dir}/"
+    std_error "drupal_config/sync restored, nothing exported."
+  fi
+  rm -rf "${snapshot}"
+}
+std_on_exit finish
+
+modules="$(ddev drush pm:list --status=enabled --field=name | tr -d '\r')"
+if grep -qxE 'config_split|config_ignore' <<< "${modules}"; then
+  std_fail "config_split or config_ignore is enabled, and this command knows no split or ignore list: nothing exported."
+fi
+
+ddev drush cache:rebuild
+ddev drush config:export -y
+exported=1
+echo "Exported the active config to drupal_config/sync."

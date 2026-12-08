@@ -14,3 +14,6 @@ prefix = "10091913"
 trees = ["tree/files:files:web/sites/default/files"]
 
 url = "https://drupal.org.pl"
+
+[update]
+config = ["drupal_config/sync"]

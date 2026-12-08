@@ -811,6 +811,15 @@ if (file_exists(__DIR__ . '/settings.ddev.php')){
   include (__DIR__  . '/settings.ddev.php');
 }
 
+// This file serves DDEV only: a restored production database must not send mail through
+// the SMTP server of production. The smtp module talks to Mailpit of the web container.
+$config['smtp.settings']['smtp_host'] = 'localhost';
+$config['smtp.settings']['smtp_hostbackup'] = '';
+$config['smtp.settings']['smtp_port'] = '1025';
+$config['smtp.settings']['smtp_protocol'] = 'standard';
+$config['smtp.settings']['smtp_username'] = '';
+$config['smtp.settings']['smtp_password'] = '';
+
 // Check if settings inc exists.
 if (file_exists(DRUPAL_ROOT . '/modules/contrib/mysql57/settings.inc')) {
   // If it does, require it.

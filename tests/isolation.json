@@ -1,0 +1,6 @@
+{
+  "checks": [
+    {"config": "smtp.settings", "key": "smtp_host", "value": "localhost"},
+    {"config": "smtp.settings", "key": "smtp_hostbackup", "value": ""}
+  ]
+}

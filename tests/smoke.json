@@ -1,0 +1,9 @@
+{
+  "checks": [
+    {"path": "/", "status": 200},
+    {"path": "/user/login", "status": 200, "contains": "id=\"user-login-form\""},
+    {"path": "/blog", "status": 200, "contains": "view-id-blog_listing"},
+    {"path": "/contact/feedback", "status": 200, "contains": "id=\"contact-message-feedback-form\""},
+    {"path": "/admin/content", "status": 403}
+  ]
+}
