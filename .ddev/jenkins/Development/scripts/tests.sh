@@ -19,7 +19,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 NAME=$(ci_ddev_name tests)
 
 cd "${WORKSPACE}/${CI_SUBDIR}" || exit 2
-ci_lock
+ci_lock tests
 # Under the same lock: the project does not keep its memory while the next job builds.
 trap 'ddev stop || true; ci_fix_permissions || true' EXIT
 set -e

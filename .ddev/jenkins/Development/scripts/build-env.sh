@@ -34,10 +34,12 @@ esac
 
 cd "${WORKSPACE}/${CI_SUBDIR}"
 echo "=== ${NAME}: BUILD_MODE=${BUILD_MODE} ==="
-ci_lock
+priority=build
+[[ "${BUILD_LETTER}" != workbench-* ]] || priority=workbench
+ci_lock "${CI_LOCK_PRIORITY:-${priority}}" "${BUILD_LETTER}"
 started=${SECONDS}
 ci_timed "DDEV config" ci_ddev_config "${NAME}"
-ci_drupal_env
+ci_drupal_env "${BUILD_LETTER}"
 ci_basic_auth
 ci_timed "certificate" ci_certificate "${NAME}"
 ci_timed "ddev start" ci_ddev_start "${NAME}"

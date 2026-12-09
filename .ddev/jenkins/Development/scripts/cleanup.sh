@@ -23,7 +23,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "${WORKSPACE}"
 
 images() {
-  ci_lock
+  ci_lock cleanup
   echo "== before"; df -h /; docker system df
   ci_timed "image prune" docker image prune --all --force --filter "until=336h"
   ci_timed "builder prune" docker builder prune --force --filter "until=168h"
@@ -32,7 +32,7 @@ images() {
 
 volumes() {
   local known limit volume owned name created
-  ci_lock
+  ci_lock cleanup
   # A stopped DDEV project keeps its database in a volume no container uses, so the
   # volumes of every project DDEV knows stay. Without that list nothing is removed.
   known=$(ddev list --json-output | python3 -c 'import json,sys; print("\n".join(p["name"] for p in json.load(sys.stdin).get("raw") or []))')
@@ -69,7 +69,7 @@ volumes() {
 projects() {
   local development name reason folder approved
   development="$(dirname "${WORKSPACE}")"
-  ci_lock
+  ci_lock cleanup
   ddev list --json-output > ddev-projects.json
   python3 -I "$(dirname "${BASH_SOURCE[0]}")/stray-projects.py" "${development}" < ddev-projects.json > stray-projects.txt
   rm -f ddev-projects.json

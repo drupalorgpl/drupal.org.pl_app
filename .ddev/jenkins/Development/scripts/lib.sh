@@ -7,8 +7,9 @@
 # The values of the project come from project.toml through common/lib.sh of the DDEV
 # commands, which sits in the same checkout as this file.
 
+CI_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../../../commands/common/lib.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../commands/common/lib.sh"
+source "${CI_SCRIPTS}/../../../commands/common/lib.sh"
 
 # shellcheck disable=SC2034  # read by the scripts that source this file
 BUILD_SITE="${STD_SITE}"
@@ -28,13 +29,14 @@ INTERNAL_ROOT="/opt/internal"
 INTERNAL_DIR="${INTERNAL_ROOT}/${BUILD_SITE}"
 AGENT_LOCK="${AGENT_LOCK:-${INTERNAL_ROOT}/.agent.lock}"
 
-# One build at a time on the agent: every job that starts or stops a DDEV project or
-# cleans Docker waits here, up to four hours. The lock is held until the calling shell
-# ends. A lock that cannot be taken ends the calling shell, so no step runs without it.
+# One heavy job at a time. The queue helper takes the flock on the shell's descriptor,
+# so it stays held through the shell's exit traps. Project-owned download-data calls
+# ci_lock without arguments. Other jobs name their priority and can name their build.
 ci_lock() {
-  echo "Waiting for the agent lock ${AGENT_LOCK}"
-  exec 9>"${AGENT_LOCK}" || { echo "E: cannot open ${AGENT_LOCK}." >&2; exit 2; }
-  flock --wait 14400 9 || { echo "E: the agent lock was not free within four hours." >&2; exit 2; }
+  local priority="${1:-download-data}"
+  exec 9>>"${AGENT_LOCK}" || exit 2
+  python3 -I "${CI_SCRIPTS}/agent_lock.py" "${AGENT_LOCK}" "${priority}" \
+    "${JOB_NAME:-${BUILD_SITE}/${2:-${priority}}}" 9 || exit 2
   echo "Agent lock taken."
 }
 
@@ -138,16 +140,23 @@ ci_env_file() {
   [ -z "${STD_ENV_FILE}" ] || cp "${STD_ENV_FILE}" .ddev/.env
 }
 
-# D_CURRENT_ENV of a test environment: drupal_env of project.toml over the line of
-# .ddev/config.yaml. Without drupal_env the line stays.
+# Shared dev sites use project.toml. A reused workbench can still have that override
+# in its slot-owned config.yaml, so recover the profile of the checkout the tests build.
 ci_drupal_env() {
   local value
-  value="$(std_toml drupal_env)"
+  case "$1" in
+    dev-a|dev-b) value="$(std_toml drupal_env)" ;;
+    workbench-*)
+      value="$(git show HEAD:./.ddev/config.yaml |
+        sed -nE "s/^[[:space:]]*-[[:space:]]+['\"]?D_CURRENT_ENV=([[:alnum:]_-]+)['\"]?[[:space:]]*(#.*)?$/\1/p")"
+      ;;
+    *) return 0 ;;
+  esac
   [ -n "${value}" ] || return 0
   sed -E "s/^([[:space:]]*- D_CURRENT_ENV=).*\$/\1${value}/" .ddev/config.yaml > .ddev/config.yaml.jenkins
   mv .ddev/config.yaml.jenkins .ddev/config.yaml
   grep -q "D_CURRENT_ENV=${value}\$" .ddev/config.yaml \
-    || std_stop "drupal_env is set, but .ddev/config.yaml has no line - D_CURRENT_ENV=."
+    || std_stop "Cannot set D_CURRENT_ENV in .ddev/config.yaml: missing - D_CURRENT_ENV= line."
   echo "D_CURRENT_ENV=${value}"
 }
 
