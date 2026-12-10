@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 
-## Description: Build the site from scratch on the dumps: composer install, settings.php, theme, restore files and database, drush deploy.
+## Description: Build the site from scratch on the dumps: composer install, settings.php, restore files and database, drush deploy.
 ## Usage: build
 ## Example: "ddev build"
 
 # The published dump is sanitised already. web/sites/default is not tracked, so the build
 # puts .ddev/droptica/settings.php there; it includes the settings.ddev.php of DDEV.
 
+# The compiled theme is committed (docs/adr/0001): no build compiles it, `ddev theme` does.
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
@@ -15,7 +16,6 @@ std_no_arguments "$@"
 
 ddev composer install --no-interaction
 cp "${DDEV_APPROOT}/.ddev/droptica/settings.php" "${DDEV_APPROOT}/web/sites/default/settings.php"
-ddev theme
 
 ddev restore-files
 ddev restore-db

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
-## Description: Code of the checkout on the data the site already has: composer install, settings.php, theme, drush deploy. No restore of the database or the files.
+## Description: Code of the checkout on the data the site already has: composer install, settings.php, drush deploy. No restore of the database or the files.
 ## Usage: build-soft
 ## Example: "ddev build-soft"
 
+# The compiled theme is committed (docs/adr/0001): no build compiles it, `ddev theme` does.
 set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
@@ -12,7 +13,6 @@ std_no_arguments "$@"
 
 ddev composer install --no-interaction
 cp "${DDEV_APPROOT}/.ddev/droptica/settings.php" "${DDEV_APPROOT}/web/sites/default/settings.php"
-ddev theme
 
 ddev drush deploy -y
 # A known local login for the admin account.

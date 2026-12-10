@@ -29,7 +29,7 @@ URL are in `project.toml`, versions in `composer.json`, `composer.lock` and
 ```bash
 ddev project-setup          # first time: download-data, ddev start, ddev build
 ddev download-data          # sanitised database and files from the dev server (VPN, SSH key)
-ddev build                  # composer install, settings.php, theme, restore dumps, drush deploy
+ddev build                  # composer install, settings.php, restore dumps, drush deploy, admin / 123 (no theme build)
 ddev build-soft             # the same on the current database, no restore
 ddev theme [watch|compile]  # subtheme: gulp dist into css/ and js/min/ (commit the result); watch; dev build with sourcemaps
 ddev export-config          # the only config export, drupal_config/sync stays as it was on failure
