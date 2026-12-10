@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ee819925bc5a6f62439de0acda0ab393",
+    "content-hash": "9412821f898bd0a6a46e441ccf377821",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -68,7 +68,7 @@
             "version": "1.6.4",
             "source": {
                 "type": "git",
-                "url": "https://github.com/jackmoore/colorbox.git",
+                "url": "git@github.com:jackmoore/colorbox.git",
                 "reference": "bac78120c6ca9e63370cc317ab6f400129cd6608"
             },
             "dist": {
@@ -12411,6 +12411,47 @@
             "published-time": "2025-08-13T15:28:33+00:00"
         },
         {
+            "name": "lullabot/twig-cs-fixer-drupal",
+            "version": "v2.3.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/Lullabot/twig-cs-fixer-drupal.git",
+                "reference": "7d306eb1fb79e8be2a544dd426c786455c231b22"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/Lullabot/twig-cs-fixer-drupal/zipball/7d306eb1fb79e8be2a544dd426c786455c231b22",
+                "reference": "7d306eb1fb79e8be2a544dd426c786455c231b22",
+                "shasum": ""
+            },
+            "require": {
+                "drupal/core": ">=10",
+                "php": ">=8.2",
+                "vincentlanglet/twig-cs-fixer": "^4.0.0",
+                "webflo/drupal-finder": "^1.3"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^9.6 || ^11.0 || ^12.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "TwigCsFixerDrupal\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Drupal specific rules for Twig CS Fixer.",
+            "support": {
+                "issues": "https://github.com/Lullabot/twig-cs-fixer-drupal/issues",
+                "source": "https://github.com/Lullabot/twig-cs-fixer-drupal/tree/v2.3.1"
+            },
+            "time": "2026-06-25T15:31:58+00:00",
+            "published-time": "2026-06-25T15:32:14+00:00"
+        },
+        {
             "name": "micheh/phpcs-gitlab",
             "version": "2.1.0",
             "source": {
@@ -16446,6 +16487,84 @@
             ],
             "time": "2025-11-17T20:03:58+00:00",
             "published-time": "2025-11-17T20:04:52+00:00"
+        },
+        {
+            "name": "vincentlanglet/twig-cs-fixer",
+            "version": "4.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/VincentLanglet/Twig-CS-Fixer.git",
+                "reference": "d214d84f48cb40122b0bac1bdd723e2afb8adbdd"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/VincentLanglet/Twig-CS-Fixer/zipball/d214d84f48cb40122b0bac1bdd723e2afb8adbdd",
+                "reference": "d214d84f48cb40122b0bac1bdd723e2afb8adbdd",
+                "shasum": ""
+            },
+            "require": {
+                "composer-runtime-api": "^2.0.0",
+                "ext-ctype": "*",
+                "php": ">=8.1",
+                "symfony/console": "^5.4.9 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/filesystem": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/finder": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/string": "^5.4.42 || ^6.4.10 || ~7.0.10 || ^7.1.3 || ^8.0",
+                "twig/twig": "^3.15 || ^4.0",
+                "webmozart/assert": "^1.10 || ^2.0"
+            },
+            "require-dev": {
+                "composer/semver": "^3.2.0",
+                "dereuromark/composer-prefer-lowest": "^0.1.10",
+                "ergebnis/composer-normalize": "^2.29",
+                "friendsofphp/php-cs-fixer": "^3.13.0",
+                "infection/infection": "^0.26.16 || ^0.32.0",
+                "phpstan/phpstan": "^2.0",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpstan/phpstan-strict-rules": "^2.0",
+                "phpstan/phpstan-symfony": "^2.0",
+                "phpstan/phpstan-webmozart-assert": "^2.0",
+                "phpunit/phpunit": "^9.5.26 || ^11.5.18 || ^12.1.3",
+                "rector/rector": "^2.0.0",
+                "shipmonk/composer-dependency-analyser": "^1.6",
+                "symfony/process": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/twig-bridge": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+                "symfony/ux-twig-component": "^2.2.0 || ^3.0",
+                "twig/cache-extra": "^3.2"
+            },
+            "bin": [
+                "bin/twig-cs-fixer"
+            ],
+            "type": "coding-standard",
+            "autoload": {
+                "psr-4": {
+                    "TwigCsFixer\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Vincent Langlet"
+                }
+            ],
+            "description": "A tool to automatically fix Twig code style",
+            "homepage": "https://github.com/VincentLanglet/Twig-CS-Fixer",
+            "support": {
+                "issues": "https://github.com/VincentLanglet/Twig-CS-Fixer/issues",
+                "source": "https://github.com/VincentLanglet/Twig-CS-Fixer/tree/4.2.0"
+            },
+            "funding": [
+                {
+                    "url": "https://github.com/VincentLanglet",
+                    "type": "github"
+                }
+            ],
+            "time": "2026-11-26T08:32:15+00:00",
+            "published-time": "2026-11-26T08:32:50+00:00"
         },
         {
             "name": "webmozart/assert",

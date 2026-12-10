@@ -1,6 +1,5 @@
 name: d_application
 type: module
 core_version_requirement: ^11
-version: 8.x-1.0
 description: 'Install and enable modules, features etc.'
 package: d

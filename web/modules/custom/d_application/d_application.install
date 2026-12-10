@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * @file
+ * Install and update hooks of d_application.
+ */
+
 include_once \Drupal::root() . '/core/themes/engines/twig/twig.engine';
 
 use Drupal\node\Entity\Node;
@@ -8,7 +13,7 @@ use Drupal\paragraphs\Entity\Paragraph;
 /**
  * Enable eu_cookie_compliance module and add privacy policy page.
  */
-function d_application_install() {
+function d_application_install(): void {
   \Drupal::service('module_installer')->install(['eu_cookie_compliance'], TRUE);
   $extensionPathResolver = \Drupal::service('extension.path.resolver');
 
@@ -46,19 +51,19 @@ function d_application_install() {
     'type' => 'content_page',
     'title' => 'Polityka prywatności',
   ]);
-  $page->field_page_section = [
+  $page->set('field_page_section', [
     [
       'target_id' => $paragraph->id(),
       'target_revision_id' => $paragraph->getRevisionId(),
     ],
-  ];
+  ]);
   $page->save();
 }
 
 /**
  * Install modules needed for site migration.
  */
-function d_application_update_8001() {
+function d_application_update_8001(): void {
   $modules = ['d_application_api'];
   \Drupal::service('module_installer')->install($modules, TRUE);
 }
@@ -66,7 +71,7 @@ function d_application_update_8001() {
 /**
  * Import Droopler 2.0 features, that were not imported.
  */
-function d_application_update_8002() {
+function d_application_update_8002(): void {
   $features_modules = \Drupal::service('features.manager')
     ->getFeaturesModules(NULL, TRUE);
   $modules = [];
@@ -77,16 +82,16 @@ function d_application_update_8002() {
 }
 
 /**
-* Restore permissions for anonymous user.
-*/
-function d_application_update_8003() {
+ * Restore permissions for anonymous user.
+ */
+function d_application_update_8003(): void {
   \Drupal::service('d_application_api.features')->import(['d_application']);
 }
 
 /**
-* Mark Droopler updates as complete.
-*/
-function d_application_update_8004() {
+ * Mark Droopler updates as complete.
+ */
+function d_application_update_8004(): void {
   $updater = \Drupal::service('d_update');
   $updater->checklist()->markAllUpdates();
 }
@@ -94,15 +99,15 @@ function d_application_update_8004() {
 /**
  * Uninstall modules that are no longer needed.
  */
-function d_application_update_8005() {
-    $modules = ['d_application_api', 'system_status'];
-    \Drupal::service('module_installer')->uninstall($modules, TRUE);
+function d_application_update_8005(): void {
+  $modules = ['d_application_api', 'system_status'];
+  \Drupal::service('module_installer')->uninstall($modules, TRUE);
 }
 
 /**
  * Remove orphaned schema entries for modules missing from the codebase.
  */
-function d_application_update_8006() {
+function d_application_update_8006(): void {
   $orphaned = [
     'advagg',
     'advagg_css_minify',

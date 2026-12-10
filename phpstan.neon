@@ -3,9 +3,16 @@ parameters:
   paths:
     - web/modules/custom
     - web/themes/custom
+  # twig_render_template() of the hook_install() of d_application, included at run time.
+  scanFiles:
+    - web/core/themes/engines/twig/twig.engine
+  # The ignores below are shared with the other Droopler sites; one may not fire.
+  reportUnmatchedIgnoredErrors: false
   ignoreErrors:
     # https://www.drupal.org/docs/develop/development-tools/phpstan/handling-unsafe-usage-of-new-static
     - "#^Unsafe usage of new static#"
+    # Drupal hook signatures pass untyped arrays, and coder forbids @param docs on hooks.
+    - identifier: missingType.iterableValue
   excludePaths:
     - */vendor/*
     - */node_modules/*

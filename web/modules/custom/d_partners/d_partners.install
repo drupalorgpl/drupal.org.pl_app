@@ -1,12 +1,17 @@
 <?php
 
-use \Drupal\node\Entity\Node;
-use \Drupal\file\Entity\File;
+/**
+ * @file
+ * Install hooks of d_partners.
+ */
+
+use Drupal\file\Entity\File;
+use Drupal\node\Entity\Node;
 
 /**
  * Implements hook_install().
  */
-function d_partners_install() {
+function d_partners_install(): void {
   // Create sample Partners content.
   $partners = [
     'Droptica' => [

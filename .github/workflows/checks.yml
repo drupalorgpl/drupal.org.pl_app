@@ -1,0 +1,87 @@
+# PR checks (the GitHub counterpart of bitbucket-pipelines.yml of the other Droopler sites).
+# The custom code is two modules and the subtheme, so the checks that matter are:
+# - Composer: the lock installs and every patch applies (production runs the same
+#   `composer install` on deploy, a patch that does not apply would stop it there).
+# - PHPCS, PHPStan and twigcs of the custom code (phpcs.xml, phpstan.neon, .twig-cs-fixer.php).
+# - Theme: the committed CSS and JS are the output of `gulp dist` of the committed SCSS and JS
+#   (docs/adr/0001-compiled-theme-css-is-committed.md); production never builds them.
+# The e2e smoke tests run in Jenkins (Development/tests). PHP and Node match .ddev/config.yaml.
+# Pushes to develop and master run it too: site-release reads the runs on the head of the
+# release pull request as its build status (require_build of project.toml).
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: Composer, PHPCS, PHPStan, twigcs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      - name: Composer install (lock and patches)
+        run: |
+          composer validate --no-check-publish --no-check-all
+          composer install --ignore-platform-req=ext-* --prefer-dist --no-progress --no-interaction
+      - name: PHPCS
+        run: ./vendor/bin/phpcs --standard=./phpcs.xml --report=full --runtime-set ignore_warnings_on_exit 1
+      - name: PHPStan
+        run: php -d memory_limit=1G ./vendor/bin/phpstan analyse --configuration=phpstan.neon --no-progress
+      - name: twigcs
+        run: ./vendor/bin/twig-cs-fixer lint --config=.twig-cs-fixer.php
+
+  theme:
+    name: Theme build matches the committed CSS and JS
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - name: Composer cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+      # The subtheme SCSS imports the parent droopler_theme and Bootstrap from its node_modules.
+      - name: Composer install (the parent theme)
+        run: composer install --ignore-platform-req=ext-* --prefer-dist --no-progress --no-interaction
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gulp dist of droopler_subtheme
+        run: |
+          (cd web/profiles/contrib/droopler/themes/custom/droopler_theme && yarn install --frozen-lockfile --silent)
+          cd web/themes/custom/droopler_subtheme
+          yarn install --frozen-lockfile --silent
+          npx gulp clean && npx gulp dist
+      - name: Compare with the committed files
+        run: |
+          git status --porcelain -- web/themes/custom/droopler_subtheme
+          test -z "$(git status --porcelain -- web/themes/custom/droopler_subtheme)" || { echo "Run ddev theme and commit the CSS and JS."; exit 1; }

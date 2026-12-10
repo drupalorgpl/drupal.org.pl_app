@@ -17,3 +17,7 @@ url = "https://drupal.org.pl"
 
 [update]
 config = ["drupal_config/sync"]
+
+[bot]
+# The compiled subtheme is committed (docs/adr/0001): on a merge conflict there the bot rebuilds it, never merges by hand.
+generated = [{ paths = ["web/themes/custom/droopler_subtheme/css/", "web/themes/custom/droopler_subtheme/js/min/"], run = ["ddev", "theme"] }]

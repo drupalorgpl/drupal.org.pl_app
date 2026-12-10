@@ -1,27 +1,31 @@
 #!/usr/bin/env bash
 
-# Check if node_modules exists in parent theme directory.
-if ! [ -d /var/www/html/web/profiles/contrib/droopler/themes/custom/droopler_theme/node_modules ]; then
-  # shellcheck disable=SC2164
-  cd /var/www/html/web/profiles/contrib/droopler/themes/custom/droopler_theme
-  yarn install
-  gulp compile
+## Description: Build droopler_subtheme. Default: the committed production output (gulp clean + dist: compressed CSS, minified JS). "watch": rebuild on change. "compile": dev CSS with sourcemaps, never committed.
+## Usage: theme [watch|compile]
+## Example: "ddev theme", "ddev theme watch"
+
+# The compiled CSS and JS of the subtheme are committed (docs/adr/0001-compiled-theme-css-is-committed.md):
+# production never builds front-end assets. The parent droopler_theme comes compiled with
+# its Composer package; the subtheme SCSS imports Bootstrap from its node_modules, so the
+# parent gets `yarn install` only, never a gulp build.
+
+set -euo pipefail
+
+PARENT=/var/www/html/web/profiles/contrib/droopler/themes/custom/droopler_theme
+SUBTHEME=/var/www/html/web/themes/custom/droopler_subtheme
+
+if ! [ -d "${PARENT}/node_modules" ]; then
+  (cd "${PARENT}" && yarn install --frozen-lockfile)
 fi
 
-# shellcheck disable=SC2164
-cd /var/www/html/web/themes/custom/droopler_subtheme
-
-# Check if node_modules exists in subtheme directory.
-if ! [ -d /var/www/html/web/themes/custom/droopler_subtheme/node_modules ]; then
-  # Install all yarn dependencies.
-  yarn install
+cd "${SUBTHEME}"
+if ! [ -d node_modules ]; then
+  yarn install --frozen-lockfile
 fi
 
-# Check if user wants instant-update.
-if [ "$1" == "watch" ]; then
-  # If so watch files.
-  gulp watch
-else
-  # If not run default compile.
-  gulp compile
-fi
+case "${1:-}" in
+  watch) gulp watch ;;
+  compile) gulp compile ;;
+  "") gulp clean && gulp dist ;;
+  *) echo "E: unknown argument '$1'. Usage: ddev theme [watch|compile]" >&2; exit 2 ;;
+esac

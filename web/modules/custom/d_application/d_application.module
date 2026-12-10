@@ -1,1 +1,6 @@
 <?php
+
+/**
+ * @file
+ * No hooks: the module sets the site up in d_application.install.
+ */

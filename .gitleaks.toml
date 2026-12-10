@@ -1,0 +1,33 @@
+# gitleaks config - repo-wide secret scan of the tracked files:
+# `gitleaks dir . --no-banner --redact` on a clean checkout.
+# Default ruleset (key-shaped secrets). The allowlist below skips third-party
+# code, lock files and local-only artifacts.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Third-party code, lock files and local-only artifacts"
+paths = [
+  # Dependencies and vendored code (not our secrets to police here; absent
+  # from the CI checkout, present in a local `dir` scan).
+  '''(^|/)vendor/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)web/core/''',
+  '''(^|/)web/modules/contrib/''',
+  '''(^|/)web/themes/contrib/''',
+  '''(^|/)web/profiles/contrib/''',
+  '''(^|/)web/libraries/''',
+  # Local-only, gitignored.
+  '''(^|/)web/sites/[^/]+/files/''',
+  '''(^|/)\.ddev/traefik/certs/''',
+  # Lock files.
+  '''(^|/)composer\.lock$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)yarn\.lock$''',
+  # Compiled theme output (minified, generated from the tracked SCSS and JS).
+  '''(^|/)web/themes/custom/[^/]+/(css|js/min)/''',
+]
+
+# Reviewed findings in our own files are listed one by one, by fingerprint,
+# in .gitleaksignore (a path allowlist here would hide any new secret added
+# to the same file).

@@ -3,17 +3,16 @@ description: 'Provides Partners content type and related configuration.'
 type: module
 core_version_requirement: ^10 || ^11
 dependencies:
-  - field
-  - file
-  - image
-  - language
-  - link
-  - menu_ui
-  - node
-  - path
-  - svg_image
-  - text
-  - user
-  - views
-version: 8.x-1.0-beta9
+  - drupal:field
+  - drupal:file
+  - drupal:image
+  - drupal:language
+  - drupal:link
+  - drupal:menu_ui
+  - drupal:node
+  - drupal:path
+  - svg_image:svg_image
+  - drupal:text
+  - drupal:user
+  - drupal:views
 package: d

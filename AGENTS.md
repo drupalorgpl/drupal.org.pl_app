@@ -12,11 +12,15 @@ URL are in `project.toml`, versions in `composer.json`, `composer.lock` and
 - Custom code: modules `d_application` (installs the modules and features of the site) and
   `d_partners` (the Partners content type) in `web/modules/custom/`, subtheme
   `droopler_subtheme` in `web/themes/custom/`. `ddev theme` builds its SCSS and JS with
-  Gulp. The compiled CSS is not committed.
+  Gulp. Its compiled `css/` and `js/min/` are committed, production never builds them:
+  [docs/adr/0001](docs/adr/0001-compiled-theme-css-is-committed.md).
 - Config sync: `drupal_config/sync/`. No config_split, no config_ignore.
 - `web/sites/` is not tracked. `ddev build` copies `.ddev/droptica/settings.php` to
   `web/sites/default/settings.php`. That file serves DDEV only and points the smtp module
   at Mailpit.
+- Composer scaffold files (`web/*.php`, `web/.*`, `web/robots.txt`) are not tracked. The
+  scaffold writes only what the site needs: `file-mapping` of `composer.json` turns off the
+  README, INSTALL, example and lint files, so none reaches the public `web/` of production.
 - Production is a shared host, named in `.ddev/jenkins/Development/scripts/download-data.sh`.
   Jira project `DRP`, shared with the other Droopler sites.
 
@@ -27,9 +31,10 @@ ddev project-setup          # first time: download-data, ddev start, ddev build
 ddev download-data          # sanitised database and files from the dev server (VPN, SSH key)
 ddev build                  # composer install, settings.php, theme, restore dumps, drush deploy
 ddev build-soft             # the same on the current database, no restore
-ddev theme [watch]          # compile droopler_subtheme
+ddev theme [watch|compile]  # subtheme: gulp dist into css/ and js/min/ (commit the result); watch; dev build with sourcemaps
 ddev export-config          # the only config export, drupal_config/sync stays as it was on failure
-ddev phpcs | phpcbf | phpstan   # phpcs.xml and phpstan.neon of the repository root
+ddev phpcs && ddev phpstan && ddev twigcs   # phpcs.xml, phpstan.neon, .twig-cs-fixer.php
+ddev phpcbf                 # fixes what phpcs can fix
 ddev tests [--junit <dir>]  # PHPUnit of the custom code (when it has tests) and the Playwright smoke
 ddev e2e [playwright args]  # Playwright tests of tests/e2e
 ddev sanitize [--check]     # sanitise the local database, or check that it is
@@ -61,6 +66,13 @@ The jobs read their scripts from `.ddev/jenkins/Development/`.
   request. Never push to the production branch.
 - Commit subject `DRP-<n>: <imperative summary>`, `DRP-0: ...` without a ticket, one line.
   `.ddev/scripts/git/commit-msg` checks it.
+- Before a pull request: `ddev phpcs`, `ddev phpstan`, `ddev twigcs`, `ddev theme` with its
+  output committed, config exported with `ddev export-config`, `ddev tests` green.
+- Pull requests and pushes to develop and master run `.github/workflows/checks.yml` (GitHub
+  Actions): `composer install` (lock and every patch), PHPCS, PHPStan, twigcs, and the theme
+  rebuilt against the committed CSS and JS.
+- Secret scan: `gitleaks dir . --no-banner --redact` on a clean checkout (`.gitleaks.toml`).
+  The repository is public: nothing secret, no dump and no `.env` is ever committed.
 
 ## Hard rules
 

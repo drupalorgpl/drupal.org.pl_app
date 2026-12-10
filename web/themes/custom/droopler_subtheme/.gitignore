@@ -1,9 +1,10 @@
+# The compiled CSS and JS are committed: `ddev theme` writes them (gulp dist).
+# Sourcemaps come only from `ddev theme compile` and gulp's JS step: never committed.
+css/maps/
+*.map
+
+# Do not commit nodejs related stuff.
 node_modules
-css/*
-!css/.gitkeep
 styleguide
 npm-debug.log
 package-lock.json
-js/min/*
-!js/min/.gitkeep
-
