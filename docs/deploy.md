@@ -27,7 +27,11 @@ tracked vendor, core, contrib and `settings.php`. A plain checkout of a master t
 them before composer runs. `code` sees the artifact (`vendor/autoload.php` tracked), empties
 the index (`git rm -r --cached .`, the files stay), checks out the tag, and removes what only
 the artifact tracked (`git clean -fd`, never `-x`: vendor, core, settings and the public files
-are ignored and stay).
+are ignored and stay). Rehearsed on 2026-12-10 on a clone of `26.11.25` outside `public_html`
+(develop `2435599f8`): `composer install` had nothing to install, drush bootstrapped,
+`updatedb:status` and `config:status` clean, the compiled theme identical to the live one,
+`git status` clean. Removed only artifact leftovers: old `.ddev` commands, a Drush 8
+`drush/policy.drush.inc`, scaffold README/example/lint files and a sourcemap.
 
 Before the first switch, a whole copy of the site folder goes next to the backups (outside
 `public_html`, `~/backups` is mode 700, the copy holds `local.settings.php`); run it again
