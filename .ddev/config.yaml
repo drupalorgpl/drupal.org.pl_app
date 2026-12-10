@@ -2,7 +2,7 @@
 name: drupal-org
 
 # Project type.
-type: drupal10
+type: drupal11
 
 # Path for index.php file.
 docroot: web
