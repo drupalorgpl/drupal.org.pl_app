@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+## Description: Download the newest production config export from the dev server into .ddev/config-dumps/config.tar.gz (Jenkins Production/config-export publishes it on demand). Then: ddev restore-config.
+## Usage: download-config
+## Example: "ddev download-config && ddev restore-config"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin download-config
+std_no_arguments "$@"
+
+std_download config/config.tar.gz .ddev/config-dumps/config.tar.gz
+gzip -t "${DDEV_APPROOT}/.ddev/config-dumps/config.tar.gz" \
+  || std_fail ".ddev/config-dumps/config.tar.gz is not a whole gzip file."

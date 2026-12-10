@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+
+## Description: Replace drupal_config/sync with the production config of .ddev/config-dumps/config.tar.gz (ddev download-config). Review it with git diff.
+## Usage: restore-config
+## Example: "ddev restore-config"
+
+# drupal_config/sync is replaced whole (its .htaccess kept): `ddev export-config` and commit your work
+# before. Nothing is imported: the database stays as it is.
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin restore-config
+std_no_arguments "$@"
+
+cd "${DDEV_APPROOT}"
+archive=.ddev/config-dumps/config.tar.gz
+[ -s "${archive}" ] || std_stop "no ${archive}: run ddev download-config first."
+tmp="$(mktemp -d)"
+std_on_exit "rm -rf '${tmp}'"
+
+tar -xzf "${archive}" -C "${tmp}" || std_fail "${archive} is not a whole archive."
+[ -f "${tmp}/config-export/system.site.yml" ] || std_fail "${archive} holds no config-export/system.site.yml."
+
+cp drupal_config/sync/.htaccess "${tmp}/config-export/.htaccess"
+rm -rf drupal_config/sync
+mv "${tmp}/config-export" drupal_config/sync
+echo "drupal_config/sync: $(find drupal_config/sync -name '*.yml' | wc -l | tr -d ' ') files from production. Review: git diff --stat drupal_config/sync"

@@ -21,7 +21,7 @@ URL are in `project.toml`, versions in `composer.json`, `composer.lock` and
 - Composer scaffold files (`web/*.php`, `web/.*`, `web/robots.txt`) are not tracked. The
   scaffold writes only what the site needs: `file-mapping` of `composer.json` turns off the
   README, INSTALL, example and lint files, so none reaches the public `web/` of production.
-- Production is a shared host, named in `.ddev/jenkins/Development/scripts/download-data.sh`.
+- Production: a shared Hetzner account, see [docs/operations.md](docs/operations.md).
   Jira project `DRP`, shared with the other Droopler sites.
 
 ## Commands
@@ -38,6 +38,7 @@ ddev phpcbf                 # fixes what phpcs can fix
 ddev tests [--junit <dir>]  # PHPUnit of the custom code (when it has tests) and the Playwright smoke
 ddev e2e [playwright args]  # Playwright tests of tests/e2e
 ddev sanitize [--check]     # sanitise the local database, or check that it is
+ddev download-config && ddev restore-config   # production config (Production/config-export) into drupal_config/sync, review with git diff
 ```
 
 - Always `ddev composer` and `ddev drush`, never the host PHP.
@@ -58,7 +59,17 @@ Folder `drupal.org.pl/Development` on the dev server of `project.toml`:
 | `site-update` | Dependency update of the update tool (`tools/site-update`) |
 | `workbench` | Slots of the bot on the dev server |
 
-The jobs read their scripts from `.ddev/jenkins/Development/`.
+Folder `drupal.org.pl/Production` (host and backups: [docs/operations.md](docs/operations.md)):
+
+| Job | Does |
+|---|---|
+| `deploy` | Deploy of a tag of master: checkout, composer install, drush deploy; `backup` MODE=predeploy runs before it ([docs/deploy.md](docs/deploy.md)) |
+| `backup` | Nightly database dump (a week of slots) and an rsync mirror of the files, on production; `MODE=predeploy` before a release |
+| `config-export` | `drush config:export` of production published on the dev server for `ddev download-config` |
+| `uli` | One-time admin login link of production, with the production address (one click) |
+| `cron` | `drush cron` hourly (`build/jenkins/hetzner/cron` of droopler_wrapper) |
+
+The jobs read their scripts from `.ddev/jenkins/Development/` and `.ddev/jenkins/Production/`.
 
 ## Git
 
@@ -76,7 +87,7 @@ The jobs read their scripts from `.ddev/jenkins/Development/`.
 
 ## Hard rules
 
-- No command against production. The Jenkins job `download-data` is the only reader of it.
+- No command against production outside the Jenkins jobs above (`download-data` only reads).
 - The local database is a sanitised copy of production. Never print, commit or attach
   database rows, dumps (`*.sql*`) or `.ddev/.env`.
 - Configuration changes go through the site, then `ddev export-config`. Never hand-edit a

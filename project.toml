@@ -21,3 +21,33 @@ config = ["drupal_config/sync"]
 [bot]
 # The compiled subtheme is committed (docs/adr/0001): on a merge conflict there the bot rebuilds it, never merges by hand.
 generated = [{ paths = ["web/themes/custom/droopler_subtheme/css/", "web/themes/custom/droopler_subtheme/js/min/"], run = ["ddev", "theme"] }]
+
+[release]
+tests = true
+# .github/workflows/checks.yml (GitHub Actions) runs on every pull request: site-release waits for it green.
+require_build = true
+deployed = { type = "jenkins", job = "drupal.org.pl/Production/deploy", parameter = "GIT_TAG" }
+
+# The flow of Production/deploy.Jenkinsfile, as on edenred.pl: config-export, backup predeploy,
+# then the deploy of the tag on master, with no stop for a person.
+[[release.jobs]]
+id = "config-export"
+stage = "before_merge"
+job = "drupal.org.pl/Production/config-export"
+expect = ["OK: [0-9]+ config files", "Published /opt/internal/drupal\\.org\\.pl/config/config\\.tar\\.gz"]
+compare = true
+
+[[release.jobs]]
+id = "backup"
+stage = "before_merge"
+job = "drupal.org.pl/Production/backup"
+parameters = { MODE = "predeploy" }
+expect = ["dumping to /usr/home/yjmbfy/backups/drupal\\.org\\.pl/predeploy/", "OK: .*Dump completed", "BACKUP_FILE="]
+compare = true
+
+[[release.jobs]]
+id = "deploy"
+job = "drupal.org.pl/Production/deploy"
+parameters = { GIT_TAG = "{tag}" }
+expect = ["deploying: {tag}", "Deploy hook start", "OK: https://[^ ]+ 200, no PHP message"]
+compare = true
