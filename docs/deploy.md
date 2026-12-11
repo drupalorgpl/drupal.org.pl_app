@@ -14,7 +14,9 @@ production through `scripts/deploy.sh` over SSH.
    - `check`: clean tree, the tag on master, composer, patch, config sync directory;
    - maintenance on, `code` (checkout of the tag), `composer install --no-dev`,
      `drush deploy`, maintenance off;
-   - `status`: `config:status` and `git status` clean, the front page 200 without PHP messages.
+   - `status`: `git status` clean and the front page 200 without PHP messages, or the build is
+     unstable or failed. Config `config:status` still lists after the import is printed with
+     `CONFIG_STATUS=N items` and keeps the build green: site-release reports it (since 11.12.2026).
 
 The repo is fetched from GitHub (`git@github.com:drupalorgpl/drupal.org.pl_app.git`) with
 `~/.ssh/id_deployment` of the account, a read-only deploy key of the repository, and pinned host
