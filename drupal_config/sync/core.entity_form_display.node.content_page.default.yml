@@ -10,15 +10,13 @@ dependencies:
     - field.field.node.content_page.field_teaser_media_image
     - field.field.node.content_page.field_teaser_text
     - node.type.content_page
-    - field.field.node.content_page.field_meta_tags
   module:
     - field_group
     - link_attributes
     - media_library
+    - metatag
     - paragraphs
     - path
-    - media_library
-    - metatag
 third_party_settings:
   field_group:
     group_seo:
@@ -37,7 +35,6 @@ third_party_settings:
         id: ''
         description: ''
         required_fields: true
-        formatter: open
     group_tabs:
       children:
         - group_basic
@@ -152,6 +149,13 @@ content:
     region: content
     settings: {  }
     third_party_settings: {  }
+  field_meta_tags:
+    type: metatag_firehose
+    weight: 26
+    region: content
+    settings:
+      sidebar: true
+    third_party_settings: {  }
   field_page_section:
     type: entity_reference_paragraphs
     weight: 11
@@ -199,6 +203,11 @@ content:
     settings:
       display_label: true
     third_party_settings: {  }
+  simple_sitemap:
+    weight: 10
+    region: content
+    settings: {  }
+    third_party_settings: {  }
   status:
     type: boolean_checkbox
     weight: 5
@@ -240,12 +249,5 @@ content:
     weight: 7
     region: content
     settings: {  }
-    third_party_settings: {  }
-  field_meta_tags:
-    type: metatag_firehose
-    weight: 26
-    region: content
-    settings:
-      sidebar: true
     third_party_settings: {  }
 hidden: {  }

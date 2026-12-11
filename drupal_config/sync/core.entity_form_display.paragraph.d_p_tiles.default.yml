@@ -10,13 +10,12 @@ dependencies:
     - field.field.paragraph.d_p_tiles.field_d_media_image
     - field.field.paragraph.d_p_tiles.field_d_settings
     - paragraphs.paragraphs_type.d_p_tiles
-    - field.field.paragraph.d_p_tiles.field_d_cta_link
   module:
     - d_p
+    - field_group
+    - link_attributes
     - media_library
     - text
-    - link_attributes
-    - field_group
 third_party_settings:
   field_group:
     group_tabs:
@@ -85,6 +84,23 @@ targetEntityType: paragraph
 bundle: d_p_tiles
 mode: default
 content:
+  field_d_cta_link:
+    type: link_attributes
+    weight: 5
+    region: content
+    settings:
+      placeholder_url: ''
+      placeholder_title: ''
+      enabled_attributes:
+        id: true
+        name: true
+        target: true
+        rel: true
+        class: true
+        accesskey: true
+        aria-label: false
+        title: false
+    third_party_settings: {  }
   field_d_long_text:
     type: text_textarea
     weight: 4
@@ -171,23 +187,6 @@ content:
           status: 0
         column_count:
           status: 0
-    third_party_settings: {  }
-  field_d_cta_link:
-    type: link_attributes
-    weight: 5
-    region: content
-    settings:
-      placeholder_url: ''
-      placeholder_title: ''
-      enabled_attributes:
-        id: true
-        name: true
-        target: true
-        rel: true
-        class: true
-        accesskey: true
-        aria-label: false
-        title: false
     third_party_settings: {  }
 hidden:
   created: true

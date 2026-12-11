@@ -12,7 +12,7 @@ dependencies:
     - link
     - path
     - svg_image
-    - text
+    - text_with_summary
 _core:
   default_config_hash: 4E-1HVSYAhs8hEkASru-wNkom_AOsEHE-Mgv9DKbew0
 id: node.partners.default
@@ -71,6 +71,11 @@ content:
     region: content
     settings:
       display_label: true
+    third_party_settings: {  }
+  simple_sitemap:
+    weight: 10
+    region: content
+    settings: {  }
     third_party_settings: {  }
   status:
     type: boolean_checkbox

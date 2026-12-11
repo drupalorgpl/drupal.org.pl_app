@@ -6,7 +6,7 @@ dependencies:
     - field.storage.node.body
     - node.type.partners
   module:
-    - text
+    - text_with_summary
 _core:
   default_config_hash: RW9zPwlosVm50S37EsdD0xo4iS7D0JK3A2SuzQ5yceI
 id: node.partners.body
@@ -22,4 +22,5 @@ default_value_callback: ''
 settings:
   display_summary: true
   required_summary: false
+  allowed_formats: {  }
 field_type: text_with_summary

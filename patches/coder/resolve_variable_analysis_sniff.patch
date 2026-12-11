@@ -1,0 +1,10 @@
+diff --git a/coder_sniffer/DrupalPractice/ruleset.xml b/coder_sniffer/DrupalPractice/ruleset.xml
+--- a/coder_sniffer/DrupalPractice/ruleset.xml
++++ b/coder_sniffer/DrupalPractice/ruleset.xml
+@@ -13,5 +13,5 @@
+-  <rule ref="VariableAnalysis.CodeAnalysis.VariableAnalysis">
++  <rule ref="../../../../sirbrillig/phpcs-variable-analysis/VariableAnalysis/Sniffs/CodeAnalysis/VariableAnalysisSniff.php">
+     <!-- Do not run this sniff on template files. -->
+     <exclude-pattern>*.tpl.php</exclude-pattern>
+     <properties>
+       <property name="allowUnusedFunctionParameters" value="true"/>

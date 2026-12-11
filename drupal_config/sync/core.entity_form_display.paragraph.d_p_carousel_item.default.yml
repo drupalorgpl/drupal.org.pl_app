@@ -12,10 +12,10 @@ dependencies:
     - paragraphs.paragraphs_type.d_p_carousel_item
   module:
     - d_p
-    - link
+    - field_group
+    - link_attributes
     - media_library
     - text
-    - field_group
 third_party_settings:
   field_group:
     group_tabs:

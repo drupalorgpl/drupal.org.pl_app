@@ -10,11 +10,10 @@ dependencies:
     - field.field.paragraph.d_p_gallery.field_d_media_image
     - field.field.paragraph.d_p_gallery.field_d_settings
     - paragraphs.paragraphs_type.d_p_gallery
-    - field.field.paragraph.d_p_gallery.field_d_cta_link
   module:
-    - text
-    - link
     - field_group
+    - link
+    - text
 third_party_settings:
   field_group:
     group_d_gallery_content:
@@ -63,6 +62,18 @@ targetEntityType: paragraph
 bundle: d_p_gallery
 mode: default
 content:
+  field_d_cta_link:
+    type: link
+    label: hidden
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 4
+    region: content
   field_d_long_text:
     type: text_default
     label: hidden
@@ -95,18 +106,6 @@ content:
       link: false
     third_party_settings: {  }
     weight: 3
-    region: content
-  field_d_cta_link:
-    type: link
-    label: hidden
-    settings:
-      trim_length: 80
-      url_only: false
-      url_plain: false
-      rel: ''
-      target: ''
-    third_party_settings: {  }
-    weight: 4
     region: content
 hidden:
   field_d_cta_link: true

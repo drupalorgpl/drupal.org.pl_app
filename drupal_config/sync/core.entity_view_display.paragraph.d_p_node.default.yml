@@ -7,7 +7,6 @@ dependencies:
     - field.field.paragraph.d_p_node.field_d_node_reference
     - field.field.paragraph.d_p_node.field_d_settings
     - paragraphs.paragraphs_type.d_p_node
-    - field.field.paragraph.d_p_node.field_d_settings
   module:
     - entity_reference_display
 _core:
@@ -21,9 +20,9 @@ content:
     type: entity_reference_display_default
     label: hidden
     settings:
-      display_field: ''
       view_mode: default
       link: false
+      display_field: ''
     third_party_settings: {  }
     weight: 0
     region: content

@@ -11,12 +11,11 @@ dependencies:
     - field.field.paragraph.d_p_carousel.field_d_p_cs_item_reference
     - field.field.paragraph.d_p_carousel.field_d_settings
     - paragraphs.paragraphs_type.d_p_carousel
-    - field.field.paragraph.d_p_carousel.field_d_cta_link
   module:
     - d_p
     - entity_reference_revisions
-    - text
     - link
+    - text
 _core:
   default_config_hash: p7EXIODAkcYZz_fbiz_hTe5HeGGYqFPX1GUz2Lx3LAM
 id: paragraph.d_p_carousel.default
@@ -24,6 +23,18 @@ targetEntityType: paragraph
 bundle: d_p_carousel
 mode: default
 content:
+  field_d_cta_link:
+    type: link
+    label: hidden
+    settings:
+      trim_length: 80
+      url_only: false
+      url_plain: false
+      rel: ''
+      target: ''
+    third_party_settings: {  }
+    weight: 6
+    region: content
   field_d_long_text:
     type: text_default
     label: hidden
@@ -63,18 +74,6 @@ content:
     settings: {  }
     third_party_settings: {  }
     weight: 5
-    region: content
-  field_d_cta_link:
-    type: link
-    label: hidden
-    settings:
-      trim_length: 80
-      url_only: false
-      url_plain: false
-      rel: ''
-      target: ''
-    third_party_settings: {  }
-    weight: 6
     region: content
 hidden:
   field_d_cta_link: true

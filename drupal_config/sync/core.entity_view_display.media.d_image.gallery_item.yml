@@ -11,7 +11,6 @@ dependencies:
   module:
     - colorbox
     - lazy
-    - lazy
 _core:
   default_config_hash: h4bZdT6E5-4S6uQF8TeRCP4LF9L3PQ6xoqwLIOFDKEk
 id: media.d_image.gallery_item
@@ -23,13 +22,13 @@ content:
     type: colorbox
     label: hidden
     settings:
-      colorbox_node_style: gallery_thumbnail
-      colorbox_node_style_first: ''
       colorbox_image_style: gallery_fullscreen
       colorbox_gallery: page
       colorbox_gallery_custom: ''
       colorbox_caption: auto
       colorbox_caption_custom: ''
+      colorbox_node_style: gallery_thumbnail
+      colorbox_node_style_first: ''
     third_party_settings:
       lazy:
         lazy_image: '1'
