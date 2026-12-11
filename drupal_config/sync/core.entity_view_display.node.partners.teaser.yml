@@ -9,7 +9,7 @@ dependencies:
     - field.field.node.partners.field_website
     - node.type.partners
   module:
-    - text
+    - text_with_summary
     - user
 _core:
   default_config_hash: dbyGJig90mCOlYGDdsvqbkDhpCvRHm2m7mT58nws6_c

@@ -12,10 +12,10 @@ dependencies:
     - paragraphs.paragraphs_type.d_p_single_text_block
   module:
     - d_p
+    - field_group
     - link_attributes
     - media_library
     - text
-    - field_group
 third_party_settings:
   field_group:
     group_tabs:

@@ -6,6 +6,7 @@ dependencies:
     - field.storage.node.field_blog_sections
     - node.type.blog_post
     - paragraphs.paragraphs_type.d_p_banner
+    - paragraphs.paragraphs_type.d_p_block
     - paragraphs.paragraphs_type.d_p_blog_image
     - paragraphs.paragraphs_type.d_p_blog_text
     - paragraphs.paragraphs_type.d_p_carousel

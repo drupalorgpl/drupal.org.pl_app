@@ -48,6 +48,6 @@ compare = true
 [[release.jobs]]
 id = "deploy"
 job = "drupal.org.pl/Production/deploy"
-parameters = { GIT_TAG = "{tag}" }
+parameters = { GIT_TAG = "{tag}", DRY_RUN = "false" }
 expect = ["deploying: {tag}", "Deploy hook start", "OK: https://[^ ]+ 200, no PHP message"]
 compare = true

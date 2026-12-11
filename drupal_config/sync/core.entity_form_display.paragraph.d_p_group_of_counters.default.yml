@@ -13,11 +13,11 @@ dependencies:
     - paragraphs.paragraphs_type.d_p_group_of_counters
   module:
     - d_p
+    - field_group
     - link_attributes
     - media_library
     - paragraphs
     - text
-    - field_group
 third_party_settings:
   field_group:
     group_tabs:
