@@ -2,18 +2,19 @@
 # Agent cleanup (Jenkins: Development/cleanup). The same file in every project: change it in
 # tools/ddev-standard of client_team_hania and sync it.
 #
-# Frees disk on the agent without touching the data of any project on it.
+# Frees disk on the agent every night without touching the data of any project on it.
 #
-# Usage:  cleanup.sh images|volumes|projects|disk
-#   images   images older than 14 days that no container uses, build cache older than 7 days
-#   volumes  a volume only when no container uses it, no DDEV project of the agent owns it
-#            and it is older than 30 days, never one of a docker compose project. Writes removed-volumes.txt and unused-volumes.txt
-#   projects the DDEV projects in the Development workspaces of this site that no standard job
-#            owns (scripts/stray-projects.py), written to stray-projects.txt. A dry run: exit 3
-#            when there is one. With DELETE it removes the listed projects named in DELETE
-#   disk     the disk, Docker and the largest folders. Exit 3 when the disk is over 80% full
+# Usage:  cleanup.sh images|volumes|projects|leftovers|disk
+#   images    images older than 7 days that no container uses, build cache unused for 7 days
+#   volumes   a volume no container uses and no DDEV project of the agent owns, never one
+#             of a docker compose project. Writes removed-volumes.txt and unused-volumes.txt
+#   projects  removes the DDEV projects in the Development workspaces of this site that no
+#             standard job owns (scripts/stray-projects.py), listed in stray-projects.txt
+#   leftovers the checkouts of job scripts (<job>@ci) and temporary folders (<job>@tmp) of
+#             this site older than any build runs, and the copies of restored snapshots in
+#             the database containers of the agent
+#   disk      the disk, Docker and the largest folders. Exit 3 when the disk is over 80% full
 # Env:    WORKSPACE   job workspace (set by Jenkins)
-#         DELETE      projects: names from the list of a dry run, approved for removal
 set -euo pipefail
 
 # shellcheck source=lib.sh
@@ -25,19 +26,18 @@ cd "${WORKSPACE}"
 images() {
   ci_lock cleanup
   echo "== before"; df -h /; docker system df
-  ci_timed "image prune" docker image prune --all --force --filter "until=336h"
-  ci_timed "builder prune" docker builder prune --force --filter "until=168h"
+  std_step "image prune" docker image prune --all --force --filter "until=168h"
+  std_step "builder prune" docker builder prune --force --filter "until=168h"
   echo "== after"; df -h /; docker system df
 }
 
 volumes() {
-  local known limit volume owned name created
+  local known volume owned name
   ci_lock cleanup
   # A stopped DDEV project keeps its database in a volume no container uses, so the
   # volumes of every project DDEV knows stay. Without that list nothing is removed.
   known=$(ddev list --json-output | python3 -c 'import json,sys; print("\n".join(p["name"] for p in json.load(sys.stdin).get("raw") or []))')
   [ -n "${known}" ] || { echo "ddev list names no project: no volume is removed."; exit 1; }
-  limit=$(date -d '30 days ago' +%s)
   : > removed-volumes.txt
   : > unused-volumes.txt
   for volume in $(docker volume ls --quiet --filter dangling=true | sort); do
@@ -52,22 +52,21 @@ volumes() {
       echo "${volume}" >> unused-volumes.txt
       continue
     fi
-    created=$(date -d "$(docker volume inspect --format '{{.CreatedAt}}' "${volume}")" +%s)
     # docker refuses a volume a container took in the meantime.
-    if [ "${created}" -lt "${limit}" ] && docker volume rm "${volume}" > /dev/null; then
+    if docker volume rm "${volume}" > /dev/null; then
       echo "${volume}" >> removed-volumes.txt
     else
       echo "${volume}" >> unused-volumes.txt
     fi
   done
-  echo "Removed $(wc -l < removed-volumes.txt) volume(s) older than 30 days:"
+  echo "Removed $(wc -l < removed-volumes.txt) volume(s):"
   cat removed-volumes.txt
-  echo "Kept $(wc -l < unused-volumes.txt) unused volume(s) younger than that:"
+  echo "Kept $(wc -l < unused-volumes.txt) unused volume(s) of docker compose projects:"
   cat unused-volumes.txt
 }
 
 projects() {
-  local development name reason folder approved
+  local development name reason folder
   development="$(dirname "${WORKSPACE}")"
   ci_lock cleanup
   ddev list --json-output > ddev-projects.json
@@ -77,23 +76,27 @@ projects() {
     echo "No DDEV project outside the standard jobs in ${development}."
     return 0
   fi
-  echo "DDEV projects outside the standard jobs in ${development} (name, reason, folder):"
-  cat stray-projects.txt
-  if [ -z "${DELETE:-}" ]; then
-    echo "Dry run: nothing removed. To remove them, run this job with DELETE set to the names above."
-    exit 3
-  fi
-  approved=" ${DELETE//,/ } "
   while IFS=$'\t' read -r name reason folder; do
-    case "${approved}" in
-      *" ${name} "*) ;;
-      *) echo "Kept ${name}: not in DELETE."; continue ;;
-    esac
     echo "Removing ${name} (${reason}, ${folder})"
     ddev delete --omit-snapshot --yes "${name}" || ddev stop --unlist "${name}"
   done < stray-projects.txt
-  for name in ${DELETE//,/ }; do
-    grep -q "^${name}"$'\t' stray-projects.txt || echo "${name} is not a project to remove: nothing done."
+}
+
+# Builds run at most 5 hours (the timeout of every job), so a checkout or temporary folder
+# of a job older than 6 hours belongs to no build that still runs.
+leftovers() {
+  local development container folder
+  development="$(dirname "${WORKSPACE}")"
+  ci_lock cleanup
+  while IFS= read -r -d '' folder; do
+    echo "Removing ${folder}"
+    # A container may have left files of root in it.
+    rm -rf "${folder}" 2> /dev/null || sudo rm -rf "${folder}"
+  done < <(find "${development}" -mindepth 1 -maxdepth 1 -type d \( -name '*@ci' -o -name '*@tmp' \) -mmin +360 -print0)
+  # DDEV leaves an unpacked snapshot in the database container (ddev/ddev#7936), 4 GB a
+  # project, until the container is made again.
+  for container in $(docker ps --filter label=com.ddev.platform=ddev --filter label=com.docker.compose.service=db --format '{{.Names}}'); do
+    docker exec "${container}" sh -c 'rm -rf /var/tmp/*-mariadb_*' || true
   done
 }
 
@@ -109,6 +112,6 @@ disk() {
 }
 
 case "${1:-}" in
-  images | volumes | projects | disk) "$1" ;;
-  *) echo "Usage: cleanup.sh images|volumes|projects|disk" >&2; exit 2 ;;
+  images | volumes | projects | leftovers | disk) "$1" ;;
+  *) echo "Usage: cleanup.sh images|volumes|projects|leftovers|disk" >&2; exit 2 ;;
 esac

@@ -68,35 +68,35 @@ ci_drop_dumps() {
   done
 }
 
-# The report of the tests (tmp/jenkins-junit) and the commit of the code they ran on, in
-# <data dir>/tests. The update tool of client_team_hania takes it in place of its own run
-# of the tests before an update on the same commit. A folder made beside it replaces the
-# old one, so a reader never sees half a report. A failure here fails no job.
-ci_publish_tests() {
-  local folder="${STD_DATA_DIR}/tests" new
+# The baseline of the commit the nightly tests ran on, in <data dir>/baseline/<commit>: the
+# report of the tests (tmp/jenkins-junit) as tests/, the output and exit code of each check of
+# the bot (tmp/jenkins-checks) as checks/, and checks.json, the checks as they ran. The bot
+# and the update tool of client_team_hania take it in place of their own run on the base of
+# a ticket or an update on the same commit. A folder made beside it replaces the old one, so
+# a reader never sees half of it. The newest BASELINES stay. A failure here fails no job.
+BASELINES=6
+ci_publish_baseline() {
+  local root="${STD_DATA_DIR}/baseline" commit new
   [ -d tmp/jenkins-junit ] || return 0
-  # site-update runs its tests without the variables of TESTS_ENV_FILE, so a report made
-  # with them is no baseline for it.
-  [ ! -s "${TESTS_ENV_FILE:-}" ] || { echo "Tests report not published: run with TESTS_ENV_FILE."; return 0; }
-  if new="$(mktemp -d "${STD_DATA_DIR}/.tests.XXXXXX")" \
-    && cp -R tmp/jenkins-junit/. "${new}/" \
-    && git -C "${STD_APP_DIR}" rev-parse HEAD > "${new}/commit" \
-    && chmod 755 "${new}" && rm -rf "${folder}" && mv "${new}" "${folder}"; then
-    echo "Tests report published in ${folder}."
+  commit="$(git -C "${STD_APP_DIR}" rev-parse HEAD)" || return 0
+  if mkdir -p "${root}" && new="$(mktemp -d "${root}/.new.XXXXXX")" \
+    && cp -R tmp/jenkins-junit "${new}/tests" \
+    && { [ ! -d tmp/jenkins-checks ] || cp -R tmp/jenkins-checks "${new}/checks"; } \
+    && cp "${CI_SCRIPTS}/checks.json" "${new}/checks.json" \
+    && chmod -R a+rX "${new}" && rm -rf "${root:?}/${commit}" && mv "${new}" "${root}/${commit}"; then
+    echo "Baseline of ${commit} published in ${root}."
+    # shellcheck disable=SC2012 # names are commits, plain hex
+    ls -1t "${root}" | tail -n +$((BASELINES + 1)) | while IFS= read -r old; do rm -rf "${root:?}/${old}"; done
     return 0
   fi
   [ -z "${new:-}" ] || rm -rf "${new}"
-  echo "W: the tests report was not published." >&2
+  echo "W: the baseline was not published." >&2
 }
 
-# Runs a command, prints how long it took and returns its exit code.
-# Usage: ci_timed <label> <command...>
-ci_timed() {
-  local label="$1" from=${SECONDS} rc=0
-  shift
-  "$@" || rc=$?
-  echo "[time] ${label}: $((SECONDS - from)) s"
-  return "${rc}"
+# The checks of the bot (checks.json) on the checkout, into tmp/jenkins-checks.
+ci_run_checks() {
+  rm -rf tmp/jenkins-checks
+  python3 -I "${CI_SCRIPTS}/run-checks.py" "${CI_SCRIPTS}/checks.json" tmp/jenkins-checks || true
 }
 
 # No extra host names on the agent: the host names of .ddev/config.yaml are for local
@@ -197,16 +197,24 @@ ci_admin_password() {
   echo "Password of user 1 set from the admin password credential."
 }
 
-# The variables of the file TESTS_ENV_FILE, one NAME=value per line, in the web container
-# of the tests job. Only their number is printed.
+# The variables of the file TESTS_ENV_FILE, one NAME=value per line, in the web container.
+# The tests job keeps the file in <data dir>/tests.env, readable by the agent user only, and
+# a slot of the bot, which has no credential, takes it from there: the bot tests on what the
+# night tests on. Only their number is printed.
 ci_tests_env() {
-  local line count=0
-  [ -s "${TESTS_ENV_FILE:-}" ] || return 0
+  local line count=0 file="${TESTS_ENV_FILE:-}" kept="${STD_DATA_DIR}/tests.env"
+  if [ -s "${file}" ]; then
+    (umask 077 && mkdir -p "${STD_DATA_DIR}" && cp "${file}" "${kept}" && chmod 600 "${kept}") \
+      || echo "W: the test variables were not kept on the server." >&2
+  else
+    file="${kept}"
+  fi
+  [ -s "${file}" ] || return 0
   while IFS= read -r line || [ -n "${line}" ]; do
     case "${line}" in "" | "#"*) continue ;; esac
     ddev config --web-environment-add="${line}" > /dev/null
     count=$((count + 1))
-  done < "${TESTS_ENV_FILE}"
+  done < "${file}"
   echo "${count} variable(s) of the test credential."
 }
 
@@ -226,20 +234,19 @@ ci_ddev_start() {
   echo "${state}" > "${stamp}"
 }
 
-# Let's Encrypt certificate (DNS-01 via Cloudflare), kept in the workspace and asked for
+# Let's Encrypt certificate (DNS-01 via Cloudflare), kept in the workspace and in
+# <data dir>/certs of the server, so a new workspace or slot takes it from there. Asked for
 # again only in its last 30 days or when it lacks a name the project needs. Call it before
 # `ddev start`, which hands the certificate to the router. A failure does not stop the
 # build: the site then answers with the certificate of DDEV.
 # Usage: ci_certificate <project name>
 ci_certificate() {
-  local cert=".ddev/custom_certs/$1.crt" fqdn="$1.${AGENT_HOST}" host sans complete=1
-  if [ -f "${cert}" ]; then
-    sans=" $( (openssl x509 -noout -text -in "${cert}" 2> /dev/null || true) | tr ',\n' '  ') "
-    for host in "${fqdn}" "www.${fqdn}" ${STD_HOSTS[@]+"${STD_HOSTS[@]/%/.${fqdn}}"}; do
-      case "${sans}" in *" DNS:${host} "*) ;; *) complete=0 ;; esac
-    done
+  local cert=".ddev/custom_certs/$1.crt" key=".ddev/custom_certs/$1.key" kept="${STD_DATA_DIR}/certs/$1"
+  if ! ci_certificate_fits "${cert}" "$1" && ci_certificate_fits "${kept}.crt" "$1"; then
+    mkdir -p .ddev/custom_certs
+    cp "${kept}.crt" "${cert}" && cp "${kept}.key" "${key}"
   fi
-  if [ -f "${cert}" ] && [ "${complete}" -eq 1 ] && openssl x509 -checkend 2592000 -noout -in "${cert}" > /dev/null; then
+  if ci_certificate_fits "${cert}" "$1"; then
     echo "Certificate kept: $(openssl x509 -enddate -noout -in "${cert}")"
     return 0
   fi
@@ -249,7 +256,22 @@ ci_certificate() {
   fi
   if CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN_DDEV}" CLOUDFLARE_PROPAGATION_SECONDS=120 ddev certbot-dns "${CERT_EMAIL}"; then
     sudo chown -R dropadmin:dropadmin .ddev/custom_certs
+    { mkdir -p "${STD_DATA_DIR}/certs" && cp "${cert}" "${kept}.crt" \
+      && (umask 077 && cp "${key}" "${kept}.key") && chmod 600 "${kept}.key"; } \
+      || echo "W: the certificate was not kept on the server." >&2
   else
     echo "W: no certificate, the build goes on."
   fi
+}
+
+# Whether a certificate file has every name of the project and 30 more days.
+# Usage: ci_certificate_fits <file> <project name>
+ci_certificate_fits() {
+  local fqdn="$2.${AGENT_HOST}" host sans
+  [ -f "$1" ] || return 1
+  sans=" $( (openssl x509 -noout -text -in "$1" 2> /dev/null || true) | tr ',\n' '  ') "
+  for host in "${fqdn}" "www.${fqdn}" ${STD_HOSTS[@]+"${STD_HOSTS[@]/%/.${fqdn}}"}; do
+    case "${sans}" in *" DNS:${host} "*) ;; *) return 1 ;; esac
+  done
+  openssl x509 -checkend 2592000 -noout -in "$1" > /dev/null
 }

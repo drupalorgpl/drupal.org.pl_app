@@ -17,7 +17,7 @@ import json
 import os
 import sys
 
-JOBS = ("dev-a", "dev-b", "tests", "download-data", "site-update/site")
+JOBS = ("dev-a", "dev-b", "tests", "download-data")
 
 
 def standard(relative: str) -> bool:

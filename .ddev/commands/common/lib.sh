@@ -92,6 +92,54 @@ std_download_tree() {
   echo "$2: $(find "${target}" -type f | wc -l | tr -d ' ') files"
 }
 
+# Runs one step of a build, prints how long it took and returns its exit code.
+# Usage: std_step <label> <command...>
+std_step() {
+  local label="$1" from=${SECONDS} rc=0
+  shift
+  "$@" || rc=$?
+  echo "[time] ${label}: $((SECONDS - from)) s"
+  return "${rc}"
+}
+
+# Runs a step of a build only when the files it reads changed since its last success. The
+# stamp is a file inside what the step makes, such as node_modules/.std-cached, so a
+# removed result runs the step again. The paths are of the project, a file or a folder.
+# Usage: std_cached <stamp> <path>... -- <command...>
+std_cached() {
+  local stamp="${DDEV_APPROOT}/$1" paths=() state
+  shift
+  while [ "$#" -gt 0 ] && [ "$1" != -- ]; do paths+=("$1") && shift; done
+  [ "$#" -gt 1 ] || std_stop "usage: std_cached <stamp> <path>... -- <command...>"
+  shift
+  state="$(cd "${DDEV_APPROOT}" && {
+    git ls-files -s -- "${paths[@]}"
+    git diff HEAD -- "${paths[@]}"
+    git ls-files -o --exclude-standard -- "${paths[@]}" | while IFS= read -r file; do
+      cksum "${file}"
+    done
+  } | cksum)"
+  if [ "$(cat "${stamp}" 2> /dev/null)" = "${state}" ]; then
+    echo "Unchanged since the last run: $*"
+    return 0
+  fi
+  "$@" || return
+  mkdir -p "$(dirname "${stamp}")" && echo "${state}" > "${stamp}"
+}
+
+# The tests `ddev tests --only <file>` names, for one runner: `classes`, the test classes
+# (the names before the first colon that hold a backslash), or `files`, the files (the
+# others). Each once, in the order of the file. See docs/contract.md of tools/site-update.
+# Usage: std_only <file> classes|files
+std_only() {
+  case "$2" in classes | files) ;; *) std_stop "usage: std_only <file> classes|files" ;; esac
+  awk -v kind="$2" '{
+    name = substr($0, 1, index($0, ":") - 1)
+    if (name == "" || seen[name]++) next
+    if ((index(name, "\\") > 0) == (kind == "classes")) print name
+  }' "$1"
+}
+
 # Usage: std_need_dump <path in the project> <command that downloads it>
 std_need_dump() {
   [ -s "${DDEV_APPROOT}/$1" ] || std_stop "$1 is missing or empty: run ddev $2."

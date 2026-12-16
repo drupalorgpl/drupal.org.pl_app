@@ -71,4 +71,9 @@ pipeline {
       }
     }
   }
+  post {
+    always {
+      dir("${env.WORKSPACE}@ci") { deleteDir() }
+    }
+  }
 }

@@ -1,4 +1,8 @@
-// Nightly tests: GIT_REF on the sanitised production data, `ddev tests` of the project.
+// Nightly tests: GIT_REF on the sanitised production data, the checks of the bot and
+// `ddev tests` of the project, published as the baseline of the commit for the bot and the
+// update tool. The run of the timer tests the integration branch and then starts this job on
+// the tip of the production branch, where a security update starts, unless both are the
+// same commit.
 // Shell: Development/scripts/tests.sh. The Slack card of the post section reads the summary
 // of the junit step and the stage that did not pass.
 // tools/ddev-standard of client_team_hania writes this file from project.toml: change it there.
@@ -72,6 +76,15 @@ pipeline {
   }
   post {
     always {
+      dir("${env.WORKSPACE}@ci") { deleteDir() }
+      script {
+        if (currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause')) {
+          def tips = sh(returnStdout: true, script: 'git rev-parse HEAD origin/master 2> /dev/null || true').trim().split('\n')
+          if (tips.size() == 2 && tips[0] != tips[1]) {
+            build(job: env.JOB_NAME, wait: false, parameters: [string(name: 'GIT_REF', value: 'origin/master')])
+          }
+        }
+      }
       // Without a workspace (a build stopped in the queue) there is no report to read.
       script { try { tests = junit(testResults: 'tmp/jenkins-junit/**/*.xml', allowEmptyResults: true) } catch (e) { echo "No test report: ${e.message}" } }
       // One Slack card per build: what happened, whether it is new, and one link to the detail.
