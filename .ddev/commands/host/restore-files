@@ -17,13 +17,55 @@ for entry in "${STD_TREES[@]}"; do
   [ -d "${DDEV_APPROOT}/.ddev/file-dumps/${name}/" ] \
     || std_stop ".ddev/file-dumps/${name} is missing: run ddev download-files."
 done
+# The hash of the image style config in git: a changed style makes every derivative stale.
+styles_config_hash() {
+  (cd "${DDEV_APPROOT}" && git ls-files -z -- '*image.style.*.yml' 2>/dev/null | xargs -0 cat 2>/dev/null | cksum | tr -d ' ')
+}
+
+# Image style derivatives (styles/) are generated, so the dump leaves them out and a
+# restore deletes them. With STD_KEEP_STYLES=1 (the Jenkins tests job) the site keeps the
+# ones an earlier run made instead of regenerating thousands each night (~20 min of
+# warm-up): a derivative goes when its original is gone or newer, and all of them go when
+# an image.style.*.yml in git changed.
+prune_styles() {
+  local root="$1" styles="$1/styles" hash derivative rel original
+  [ -d "${styles}" ] || return 0
+  hash="$(styles_config_hash)"
+  if [ "$(cat "${styles}/.std-styles-config" 2>/dev/null)" != "${hash}" ]; then
+    rm -rf "${styles}"
+    return 0
+  fi
+  while IFS= read -r -d '' derivative; do
+    rel="${derivative#"${styles}"/*/public/}"
+    original="${root}/${rel}"
+    # A converted derivative adds its own extension: <name>.png.avif, <name>.jpg.webp.
+    [ -e "${original}" ] || original="${root}/${rel%.*}"
+    if [ ! -e "${original}" ] || [ "${original}" -nt "${derivative}" ]; then
+      rm -f "${derivative}"
+    fi
+  done < <(find "${styles}" -path "${styles}/*/public/*" -type f -print0)
+}
+
 # The site gets its own folder, each file a hard link to the dump. A file the site
-# deletes, replaces or adds changes nothing in the dump. What the site had before goes.
+# deletes, replaces or adds changes nothing in the dump. What the site had before goes
+# (with STD_KEEP_STYLES=1 except its image style derivatives, prune_styles above).
+keep=()
+[ "${STD_KEEP_STYLES:-}" = 1 ] && keep=(--exclude /styles/)
 for entry in "${STD_TREES[@]}"; do
   IFS=: read -r _ name site <<< "${entry}"
   dump="$(cd "${DDEV_APPROOT}/.ddev/file-dumps/${name}/" && pwd -P)"
   mkdir -p "${DDEV_APPROOT}/${site}"
-  rsync -a --delete --link-dest="${dump}" "${dump}/" "${DDEV_APPROOT}/${site}/" \
+  rsync -a --delete ${keep[@]+"${keep[@]}"} --link-dest="${dump}" "${dump}/" "${DDEV_APPROOT}/${site}/" \
     || std_fail "could not put .ddev/file-dumps/${name} into ${site}."
+  # Derivatives the dump does carry fill the gaps; the site's own stay.
+  if [ -d "${dump}/styles" ]; then
+    rsync -a --ignore-existing --link-dest="${dump}/styles" "${dump}/styles/" "${DDEV_APPROOT}/${site}/styles/" \
+      || std_fail "could not put the derivatives of .ddev/file-dumps/${name} into ${site}."
+  fi
+  if [ "${STD_KEEP_STYLES:-}" = 1 ]; then
+    prune_styles "${DDEV_APPROOT}/${site}"
+    mkdir -p "${DDEV_APPROOT}/${site}/styles"
+    styles_config_hash > "${DDEV_APPROOT}/${site}/styles/.std-styles-config"
+  fi
   echo "${site}: $(find "${DDEV_APPROOT}/${site}" -type f | wc -l | tr -d ' ') files"
 done

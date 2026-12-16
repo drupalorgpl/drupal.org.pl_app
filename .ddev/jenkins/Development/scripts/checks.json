@@ -1,0 +1,53 @@
+[
+ {
+  "name": "phpcs",
+  "run": [
+   "ddev",
+   "phpcs",
+   "--report=emacs"
+  ],
+  "compare": "lines",
+  "timeout": 600
+ },
+ {
+  "name": "phpstan",
+  "run": [
+   "ddev",
+   "phpstan",
+   "--error-format=raw"
+  ],
+  "compare": "lines",
+  "timeout": 900
+ },
+ {
+  "name": "rector",
+  "run": [
+   "ddev",
+   "rector"
+  ],
+  "compare": "exit",
+  "timeout": 600
+ },
+ {
+  "name": "twigcs",
+  "run": [
+   "ddev",
+   "twigcs"
+  ],
+  "compare": "exit",
+  "timeout": 300
+ },
+ {
+  "name": "tests",
+  "run": [
+   "ddev",
+   "tests",
+   "--junit",
+   "tmp/bot-junit"
+  ],
+  "compare": "junit",
+  "report": "tmp/bot-junit",
+  "timeout": 3600,
+  "when": "end"
+ }
+]

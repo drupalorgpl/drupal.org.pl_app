@@ -1,10 +1,11 @@
-// Agent cleanup: frees disk on the agent without touching the data of any project on it.
-// It removes images older than 14 days that no container uses, build cache older than 7
-// days, and a volume only when no container uses it, no DDEV project of the agent owns it,
-// no docker compose project made it and it is older than 30 days. The build turns yellow
-// over 80% of the disk. It lists the DDEV projects in the Development workspaces of this
-// site that no standard job owns, and turns yellow when there is one: a dry run. A build with
-// DELETE set to names from that list removes those projects. Shell: Development/scripts/cleanup.sh.
+// Agent cleanup, every night: frees disk on the agent without touching the data of any
+// project on it. It removes images older than 7 days that no container uses, build cache
+// unused for 7 days, and a volume no container uses and no DDEV project of the agent owns,
+// never one of a docker compose project. It removes the DDEV projects in the Development
+// workspaces of this site that no standard job owns, the checkouts of job scripts and
+// temporary folders older than any build runs, and the copies of restored snapshots in the
+// database containers. The build turns yellow over 80% of the disk.
+// Shell: Development/scripts/cleanup.sh.
 // tools/ddev-standard of client_team_hania writes this file from project.toml: change it there.
 pipeline {
   agent { label 'devh-01.dptsys.net' }
@@ -14,11 +15,7 @@ pipeline {
     timeout(time: 5, unit: 'HOURS')
     skipDefaultCheckout()
   }
-  triggers { cron('H 3 * * 0') }
-  parameters {
-    string(name: 'DELETE', defaultValue: '', trim: true,
-           description: 'Names from the list of DDEV projects of a dry run, approved for removal. Empty: a dry run.')
-  }
+  triggers { cron('H 2 * * *') }
   stages {
     stage('Checkout') {
       steps {
@@ -41,10 +38,13 @@ pipeline {
     }
     stage('DDEV projects of no standard job') {
       steps {
-        catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE', message: 'DDEV projects that no standard job owns: see stray-projects.txt.') {
-          sh 'DELETE="${DELETE:-}" "${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/cleanup.sh" projects'
-        }
+        sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/cleanup.sh" projects'
         archiveArtifacts(artifacts: 'stray-projects.txt', allowEmptyArchive: true)
+      }
+    }
+    stage('Leftovers') {
+      steps {
+        sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/cleanup.sh" leftovers'
       }
     }
     stage('Disk') {
@@ -53,6 +53,11 @@ pipeline {
           sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/cleanup.sh" disk'
         }
       }
+    }
+  }
+  post {
+    always {
+      dir("${env.WORKSPACE}@ci") { deleteDir() }
     }
   }
 }

@@ -38,11 +38,13 @@ priority=build
 [[ "${BUILD_LETTER}" != workbench-* ]] || priority=workbench
 ci_lock "${CI_LOCK_PRIORITY:-${priority}}" "${BUILD_LETTER}"
 started=${SECONDS}
-ci_timed "DDEV config" ci_ddev_config "${NAME}"
+std_step "DDEV config" ci_ddev_config "${NAME}"
 ci_drupal_env "${BUILD_LETTER}"
+# A slot of the bot tests with the variables of the nightly tests.
+[[ "${BUILD_LETTER}" != workbench-* ]] || ci_tests_env
 ci_basic_auth
-ci_timed "certificate" ci_certificate "${NAME}"
-ci_timed "ddev start" ci_ddev_start "${NAME}"
+std_step "certificate" ci_certificate "${NAME}"
+std_step "ddev start" ci_ddev_start "${NAME}"
 
 snapshots=$(ddev snapshot --list 2>&1 || true)
 if [ "${BUILD_MODE}" = normal ] && [[ "${snapshots}" != *"${SNAPSHOT}"* ]]; then
@@ -57,14 +59,16 @@ fi
 case "${BUILD_MODE}" in
   full)
     ci_link_dumps
-    ci_timed "ddev build" ddev build
+    std_step "ddev build" ddev build
     ci_drop_dumps
     ddev snapshot --cleanup --name="${SNAPSHOT}" --yes > /dev/null 2>&1 || true
-    ci_timed "snapshot" ddev snapshot --name="${SNAPSHOT}"
+    std_step "snapshot" ddev snapshot --name="${SNAPSHOT}"
     ;;
   normal)
-    ci_timed "snapshot restore" ddev snapshot restore "${SNAPSHOT}"
-    ci_timed "ddev build-soft" ddev build-soft
+    std_step "snapshot restore" ddev snapshot restore "${SNAPSHOT}"
+    # DDEV leaves the unpacked snapshot in the container (ddev/ddev#7936), 4 GB a project.
+    ddev exec -s db "rm -rf /var/tmp/${SNAPSHOT}-*"
+    std_step "ddev build-soft" ddev build-soft
     ;;
   skip)
     echo "Skip: DDEV runs on the checkout, nothing was built."
