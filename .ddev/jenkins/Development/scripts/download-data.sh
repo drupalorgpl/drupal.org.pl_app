@@ -43,7 +43,7 @@ production() {
 dump() {
   rm -rf "${RAW}"
   mkdir -p "${RAW}/files"
-  # No ci_timed here: its line would land in the data on stdout.
+  # No std_step here: its line would land in the data on stdout.
   local from=${SECONDS}
   production > "${RAW}/database.sql.gz" <<EOF
 set -euo pipefail
@@ -88,7 +88,7 @@ publish_tree() {
 # The dumps of the workspace and the DDEV project. The caller holds the agent lock.
 remove() {
   rm -rf "${RAW}" .ddev/db-dumps/*.gz || true
-  if ci_timed "ddev delete" ddev delete -Oy "${NAME}"; then
+  if std_step "ddev delete" ddev delete -Oy "${NAME}"; then
     rm -f "${MARK}" "${OVERRIDE}"
   fi
 }
@@ -101,15 +101,15 @@ run() {
   printf 'name: %s\n' "${NAME}" > "${OVERRIDE}"
   mkdir -p .ddev/db-dumps
   rm -f .ddev/db-dumps/*.gz
-  ci_timed "ddev start" ddev start -y
+  std_step "ddev start" ddev start -y
   # The sanitiser needs drush and the settings of the site.
-  ci_timed "composer install" ddev composer install --no-interaction
+  std_step "composer install" ddev composer install --no-interaction
   cp .ddev/droptica/settings.php web/sites/default/settings.php
-  ci_timed "import" ddev import-db --file="${RAW}/database.sql.gz"
+  std_step "import" ddev import-db --file="${RAW}/database.sql.gz"
   rm -f "${RAW}/database.sql.gz"
-  ci_timed "ddev sanitize" ddev sanitize
+  std_step "ddev sanitize" ddev sanitize
   ddev sanitize --check
-  ci_timed "export" ddev export-db --gzip --file=.ddev/db-dumps/database.sql.gz
+  std_step "export" ddev export-db --gzip --file=.ddev/db-dumps/database.sql.gz
   gzip -t .ddev/db-dumps/database.sql.gz
   # The old Production/Download_data made the folder of the site as root.
   [ -d "${INTERNAL_DIR}" ] || sudo mkdir -p "${INTERNAL_DIR}"
