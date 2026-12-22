@@ -197,7 +197,7 @@ start=$(date +%s)
 # One argument per call (-n 1), never -I: BSD xargs caps an -I replacement at 255 bytes.
 # No redirect is followed: a sitemap URL that redirects is an error of the sitemap.
 # shellcheck disable=SC2016
-tr '\n' '\0' < "${TMP}/pages" | xargs -0 -P "${PARALLEL}" -n 1 sh -c 'p="${0#* }"; curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o "${TMP}/page.$(echo "${p}" | cksum | cut -d" " -f1).html" -w "%{http_code} %{time_total} ${0}\n" -A "${UA}" "${BASE}${p}"' > "${TMP}/result"
+tr '\n' '\0' < "${TMP}/pages" | xargs -0 -r -P "${PARALLEL}" -n 1 sh -c 'p="${0#* }"; curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o "${TMP}/page.$(echo "${p}" | cksum | cut -d" " -f1).html" -w "%{http_code} %{time_total} ${0}\n" -A "${UA}" "${BASE}${p}"' > "${TMP}/result"
 secs=$(( $(date +%s) - start ))
 
 # Result lines: `<status> <seconds> <kind> <path>`; curl prints 000 for a timeout.
@@ -265,7 +265,7 @@ assets=$(wc -l < "${TMP}/assets" | tr -d ' ')
 echo "Warming ${assets} assets ($([ "${IMAGES}" -eq 1 ] && echo "aggregates + image styles" || echo "CSS / JS aggregates; --images adds image styles"))..."
 ask_assets() {
   # shellcheck disable=SC2016
-  tr '\n' '\0' < "$1" | xargs -0 -P "${PARALLEL}" -n 1 sh -c 'curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o /dev/null -D - -A "${UA}" "${BASE}$0" | tr -d "\r" | awk -v u="$0" "/^HTTP/{s=\$2} tolower(\$0) ~ /^cache-control:/{c=substr(\$0, 16)} END{print s \"|\" c \"|\" u}"'
+  tr '\n' '\0' < "$1" | xargs -0 -r -P "${PARALLEL}" -n 1 sh -c 'curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o /dev/null -D - -A "${UA}" "${BASE}$0" | tr -d "\r" | awk -v u="$0" "/^HTTP/{s=\$2} tolower(\$0) ~ /^cache-control:/{c=substr(\$0, 16)} END{print s \"|\" c \"|\" u}"'
 }
 ask_assets "${TMP}/assets" > "${TMP}/assets.result"
 # The request that generates a new aggregate is answered `no-store` by core: the file is on
