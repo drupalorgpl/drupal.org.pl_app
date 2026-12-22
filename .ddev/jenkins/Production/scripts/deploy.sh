@@ -14,7 +14,9 @@
 #         deploy.sh drupal <site>          drush deploy (updb, cim, cr, deploy hooks)
 #         deploy.sh maintenance-off <site>
 #         deploy.sh status <site>          drush config:status and git status; prints
-#                                          CONFIG_STATUS=clean|<n> items, TREE=clean|dirty
+#                                          CONFIG_STATUS=clean|<n> items, CONFIG_EQUIVALENT=none|<n> items
+#                                          (config that only differs in order, type or ''/null;
+#                                          `= <name> <reason>` lines), TREE=clean|dirty
 set -euo pipefail
 
 STEP="${1:-}"
@@ -130,12 +132,44 @@ case "${STEP}" in
   status)
     # Right after cim: anything listed here is config the import could not apply.
     items="$(drush config:status --format=list 2> /dev/null || true)"
-    if [ -z "${items}" ]; then
+    # Items that differ only in key order, value type or ''/null of a string key are equivalent
+    # (config-equivalent.php, same sides as config:status). They leave the drift list and are
+    # printed after CONFIG_STATUS, never between the names and that line (the parser of the
+    # release tool reads the N lines right above it). A failed script keeps every item as drift.
+    equivalent=""
+    warning=""
+    if [ -n "${items}" ]; then
+      # shellcheck disable=SC2086  # item names have no spaces; one argument each
+      if out="$(drush php:script .ddev/jenkins/Production/scripts/config-equivalent.php -- ${items} 2> /dev/null)" \
+        && [ "$(echo "${out}" | tail -n 1)" = "CONFIG_EQUIVALENT_DONE" ]; then
+        equivalent="$(echo "${out}" | grep -E '^= [A-Za-z0-9_][A-Za-z0-9_.:-]* (order|type|empty)(,(order|type|empty))*$' || true)"
+      else
+        warning="W: config-equivalent.php failed: every item above stays drift"
+      fi
+    fi
+    drift="${items}"
+    if [ -n "${equivalent}" ]; then
+      # Only names config:status listed count as equivalent.
+      equivalent="$(echo "${equivalent}" | while read -r mark name reason; do
+        if grep -qxF -- "${name}" <<< "${items}"; then echo "${mark} ${name} ${reason}"; fi
+      done)"
+    fi
+    if [ -n "${equivalent}" ]; then
+      drift="$(echo "${items}" | grep -vxF -f <(echo "${equivalent}" | cut -d' ' -f2) || true)"
+    fi
+    if [ -z "${drift}" ]; then
       echo "CONFIG_STATUS=clean"
     else
-      echo "${items}"
-      echo "CONFIG_STATUS=$(echo "${items}" | wc -l) items"
+      echo "${drift}"
+      echo "CONFIG_STATUS=$(echo "${drift}" | wc -l | tr -d " ") items"
     fi
+    if [ -z "${equivalent}" ]; then
+      echo "CONFIG_EQUIVALENT=none"
+    else
+      echo "${equivalent}"
+      echo "CONFIG_EQUIVALENT=$(echo "${equivalent}" | wc -l | tr -d " ") items"
+    fi
+    if [ -n "${warning}" ]; then echo "${warning}"; fi
     # Files left from the build artifact that the tag does not track and no rule ignores.
     tree="$(git status --porcelain)"
     if [ -z "${tree}" ]; then echo "TREE=clean"; else echo "${tree}" | head -50; echo "TREE=dirty"; fi
