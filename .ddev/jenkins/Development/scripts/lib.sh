@@ -40,6 +40,87 @@ ci_lock() {
   echo "Agent lock taken."
 }
 
+# The lock of a job of several stages. Jenkins ends the shell of each `sh` step, and with
+# it the flock of ci_lock, so a later stage could find the agent taken by a job of higher
+# priority. ci_lock_keep takes the lock once and hands its descriptor to a keeper process
+# that holds it while the hold file names it: the stages after it find the lock held, and
+# the last step of the job (ci_lock_release) lets it go. The keeper leaves the process tree
+# of the step (JENKINS_NODE_COOKIE) and ends by itself after CI_HOLD_SECONDS, the timeout
+# of the job, in case the job never released it. Removing the hold file releases it by hand.
+CI_HOLD_SECONDS="${CI_HOLD_SECONDS:-18000}"
+
+# Usage: ci_hold_file <name>
+ci_hold_file() {
+  echo "${AGENT_LOCK}.hold-$1"
+}
+
+# Whether the keeper the hold file names still runs.
+# Usage: ci_lock_held <hold file>
+ci_lock_held() {
+  local pid
+  pid="$(cat "$1" 2> /dev/null)" || return 1
+  [[ "${pid}" =~ ^[0-9]+$ ]] && kill -0 "${pid}" 2> /dev/null || return 1
+  # A reused process id is not the keeper.
+  [ ! -r "/proc/${pid}/cmdline" ] || grep -qa agent-lock-keeper "/proc/${pid}/cmdline"
+}
+
+# Takes the lock for the steps of a job and keeps it after the shell ends; a step that finds
+# it held already goes on under it.
+# Usage: ci_lock_keep <priority> <hold file>
+ci_lock_keep() {
+  local priority="$1" hold="$2" detach=() pid="" _
+  if ci_lock_held "${hold}"; then
+    echo "Agent lock kept by process $(cat "${hold}") since the first stage."
+    return 0
+  fi
+  ci_lock "${priority}"
+  rm -f "${hold}"
+  command -v setsid > /dev/null && detach=(setsid)
+  # shellcheck disable=SC2016 # the keeper expands its own variables
+  JENKINS_NODE_COOKIE=dontKillMe BUILD_ID=dontKillMe ${detach[@]+"${detach[@]}"} bash -c '
+    echo "$$" > "$1"
+    end=$((SECONDS + $2))
+    while [ "$(cat "$1" 2> /dev/null)" = "$$" ] && [ "${SECONDS}" -lt "${end}" ]; do
+      sleep 5 9>&-
+    done' agent-lock-keeper "${hold}" "${CI_HOLD_SECONDS}" < /dev/null > /dev/null 2>&1 &
+  for _ in $(seq 100); do
+    ci_lock_held "${hold}" && pid="$(cat "${hold}")" && break
+    sleep 0.1
+  done
+  [ -n "${pid}" ] || std_stop "The keeper of the agent lock did not start."
+  # Waiters log the holder: the keeper, not this shell, which ends with the step.
+  python3 -I - "${CI_SCRIPTS}" "${AGENT_LOCK}" "${JOB_NAME:-${BUILD_SITE}/${priority}}" "${pid}" << 'PY' || true
+import sys
+from contextlib import suppress
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import agent_lock
+
+with suppress(BlockingIOError), agent_lock.Queue(Path(sys.argv[2])).state() as state:
+    state["holder"] = agent_lock.identity(sys.argv[3], int(sys.argv[4]))
+PY
+  echo "Agent lock kept by process ${pid} until the job releases it."
+}
+
+# Ends the keeper of ci_lock_keep, which lets the lock go. Nothing to do without one.
+# Usage: ci_lock_release <hold file>
+ci_lock_release() {
+  local hold="$1" pid _
+  if ! ci_lock_held "${hold}"; then
+    rm -f "${hold}"
+    return 0
+  fi
+  pid="$(cat "${hold}")"
+  rm -f "${hold}"
+  kill "${pid}" 2> /dev/null || true
+  for _ in $(seq 50); do
+    kill -0 "${pid}" 2> /dev/null || break
+    sleep 0.1
+  done
+  echo "Agent lock of process ${pid} released."
+}
+
 # DDEV project name of a job: <prefix>-<job>, e.g. 1008736-dev-a.
 # Usage: ci_ddev_name <job>
 ci_ddev_name() {
@@ -133,6 +214,8 @@ ci_ddev_config() {
     --project-tld="${AGENT_HOST}" --project-type="${project_type}"
   ci_no_extra_hostnames "${name}"
   ci_env_file
+  # Before `ddev start`: DDEV reads the env files when it creates the containers.
+  DDEV_APPROOT="${PWD}" std_download_env
 }
 
 # The env file of project.toml (env_file) as .ddev/.env, as `ddev project-setup` makes it.
@@ -224,7 +307,7 @@ ci_tests_env() {
 # Usage: ci_ddev_start <project name>
 ci_ddev_start() {
   local name="$1" state stamp
-  state="$(git rev-parse HEAD:./.ddev) $(cat .ddev/config.yaml .ddev/nginx/*.conf .ddev/.env ".ddev/custom_certs/${name}.crt" 2> /dev/null | cksum || true)"
+  state="$(git rev-parse HEAD:./.ddev) $(cat .ddev/config.yaml .ddev/nginx/*.conf .ddev/.env "${STD_ENV_DATA}" ".ddev/custom_certs/${name}.crt" 2> /dev/null | cksum || true)"
   stamp="$(git rev-parse --absolute-git-dir)/jenkins-ddev-state"
   if [ "$(cat "${stamp}" 2> /dev/null)" = "${state}" ] && ddev exec true > /dev/null 2>&1; then
     echo "DDEV runs on the same configuration: not restarted."

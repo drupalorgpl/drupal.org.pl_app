@@ -62,12 +62,24 @@ pipeline {
       }
       post { unsuccessful { script { failedStage = env.STAGE_NAME } } }
     }
-    stage('Tests') {
+    // Build and tests as two stages, so the Stage View shows how long each took. The agent
+    // lock the Build stage takes stays held to the teardown of the post section (tests.sh).
+    stage('Build') {
       steps {
         script {
           withSome([string(credentialsId: 'CLOUDFLARE_API_TOKEN_DDEV', variable: 'CLOUDFLARE_API_TOKEN_DDEV'),
               file(credentialsId: 'drupal.org.pl-tests-env', variable: 'TESTS_ENV_FILE')], 0) {
-            sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/tests.sh"'
+            sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/tests.sh" build'
+          }
+        }
+      }
+      post { unsuccessful { script { failedStage = env.STAGE_NAME } } }
+    }
+    stage('Tests') {
+      steps {
+        script {
+          withSome([file(credentialsId: 'drupal.org.pl-tests-env', variable: 'TESTS_ENV_FILE')], 0) {
+            sh '"${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/tests.sh" run'
           }
         }
       }
@@ -76,6 +88,17 @@ pipeline {
   }
   post {
     always {
+      // After any result, an abort included, and before the job scripts go: the DDEV project
+      // of the tests goes, then the agent lock the Build stage took. A build stopped before
+      // its checkout has no script and nothing to delete.
+      script {
+        try {
+          sh '''
+            script="${WORKSPACE}@ci/.ddev/jenkins/Development/scripts/tests.sh"
+            [ ! -x "${script}" ] || "${script}" teardown
+          '''
+        } catch (e) { echo "No teardown: ${e.message}" }
+      }
       dir("${env.WORKSPACE}@ci") { deleteDir() }
       script {
         if (currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause')) {

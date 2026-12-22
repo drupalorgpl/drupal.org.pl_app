@@ -40,6 +40,12 @@ prune_styles() {
     original="${root}/${rel}"
     # A converted derivative adds its own extension: <name>.png.avif, <name>.jpg.webp.
     [ -e "${original}" ] || original="${root}/${rel%.*}"
+    # Others replace it: <name>.png -> <name>.webp. Any file of that name keeps it.
+    if [ ! -e "${original}" ]; then
+      for candidate in "${root}/${rel%.*}".*; do
+        [ -f "${candidate}" ] && original="${candidate}" && break
+      done
+    fi
     if [ ! -e "${original}" ] || [ "${original}" -nt "${derivative}" ]; then
       rm -f "${derivative}"
     fi

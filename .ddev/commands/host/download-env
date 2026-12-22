@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+## Description: Download the shared variables of the test environments (env/web.env of the dev server) into .ddev/.env.web.devdata.local; ddev restart applies them.
+## Usage: download-env
+## Example: "ddev download-env"
+
+set -euo pipefail
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/../common/lib.sh"
+std_begin download-env
+std_no_arguments "$@"
+
+std_download_env
