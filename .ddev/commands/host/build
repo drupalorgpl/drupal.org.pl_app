@@ -16,6 +16,8 @@ std_no_arguments "$@"
 
 ddev composer install --no-interaction
 cp "${DDEV_APPROOT}/.ddev/droptica/settings.php" "${DDEV_APPROOT}/web/sites/default/settings.php"
+# The private files directory of settings.php (core:requirements reports an error without it).
+mkdir -p "${DDEV_APPROOT}/web/sites/default/private_files"
 
 ddev restore-files
 ddev restore-db

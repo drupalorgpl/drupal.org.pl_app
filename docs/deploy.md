@@ -18,6 +18,13 @@ production through `scripts/deploy.sh` over SSH.
      unstable or failed. Config `config:status` still lists after the import is printed with
      `CONFIG_STATUS=N items` and keeps the build green: site-release reports it (since 11.12.2026).
 
+5. `Production/warmup` (`SCOPE=all`): warms the caches `drush deploy` emptied and fails on any
+   5xx or timeout ([operations.md](operations.md#warm-production-after-a-deploy)).
+6. `Development/download-data`: a fresh sanitised copy of the released data.
+
+Steps 5 and 6 are `[[release.jobs]]` of `project.toml` (stage `after_tag`): site-release runs
+them after the deploy, the tag and the back-merge, with no stop for a person.
+
 The repo is fetched from GitHub (`git@github.com:drupalorgpl/drupal.org.pl_app.git`) with
 `~/.ssh/id_deployment` of the account, a read-only deploy key of the repository, and pinned host
 keys of github.com.

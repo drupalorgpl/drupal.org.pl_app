@@ -36,8 +36,9 @@ ddev export-config          # the only config export, drupal_config/sync stays a
 ddev phpcs && ddev phpstan && ddev twigcs   # phpcs.xml, phpstan.neon, .twig-cs-fixer.php
 ddev phpcbf                 # fixes what phpcs can fix
 ddev tests [--junit <dir>]  # PHPUnit of the custom code (when it has tests) and the Playwright smoke
-ddev e2e [playwright args]  # Playwright tests of tests/e2e
+ddev e2e [playwright args]  # Playwright tests of tests/e2e (specs per area, they create and delete their own e2e_ data, never submit a form)
 ddev sanitize [--check]     # sanitise the local database, or check that it is
+ddev warm-prod [--all] [--ci] [--local]   # production warm-up after a deploy (public GETs); --local: every sitemap URL of the local site 200 (also in the Jenkins tests)
 ddev download-config && ddev restore-config   # production config (Production/config-export) into drupal_config/sync, review with git diff
 ```
 
@@ -66,10 +67,12 @@ Folder `drupal.org.pl/Production` (host and backups: [docs/operations.md](docs/o
 | `deploy` | Deploy of a tag of master: checkout, composer install, drush deploy; `backup` MODE=predeploy runs before it ([docs/deploy.md](docs/deploy.md)) |
 | `backup` | Nightly database dump (a week of slots) and an rsync mirror of the files, on production; `MODE=predeploy` before a release |
 | `config-export` | `drush config:export` of production published on the dev server for `ddev download-config` |
+| `warmup` | `ddev warm-prod --ci` (public GETs, fails on any 5xx or timeout); site-release runs it after the deploy, then `Development/download-data` (`project.toml` `[[release.jobs]]`) |
 | `uli` | One-time admin login link of production, with the production address (one click) |
 | `cron` | `drush cron` hourly (`build/jenkins/hetzner/cron` of droopler_wrapper) |
 
-The jobs read their scripts from `.ddev/jenkins/Development/` and `.ddev/jenkins/Production/`.
+The jobs read their scripts from `.ddev/jenkins/Development/` and `.ddev/jenkins/Production/`
+(`warmup.Jenkinsfile` and `warm-prod` come from the team standard `tools/ddev-standard`: never edit them here).
 
 ## Git
 

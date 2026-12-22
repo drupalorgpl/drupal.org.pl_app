@@ -14,6 +14,7 @@ const CI = !!process.env.CI;
 
 export default defineConfig({
   testDir: './specs',
+  globalSetup: './support/global-setup.ts',
   outputDir: path.join(OUT, 'test-results'),
   timeout: 60_000,
   expect: { timeout: 10_000 },

@@ -71,6 +71,45 @@ std_download() {
   echo "$2: $(wc -c < "${target}" | tr -d ' ') bytes"
 }
 
+# The shared variables of the test environments, `NAME=value` lines in env/web.env of the
+# dev server (not production values: production keeps its own), as
+# .ddev/.env.web.devdata.local, which DDEV 1.25.4+ applies to the web container after the
+# project's own .ddev/.env and keeps out of git. On the dev server itself the file is
+# linked. A server without the file removes a copy left from before. `ddev restart`
+# applies a change. Prints the number of variables, never a value.
+STD_ENV_DATA=".ddev/.env.web.devdata.local"
+std_download_env() {
+  local source="${STD_DATA_DIR}/env/web.env" target="${DDEV_APPROOT}/${STD_ENV_DATA}" rc=0
+  if [ -f "${source}" ]; then
+    ln -sfn "${source}" "${target}"
+    echo "${STD_ENV_DATA}: linked to ${source}"
+    return 0
+  fi
+  if [ -d "${STD_DATA_DIR}" ]; then
+    rm -f "${target}"
+    echo "${STD_ENV_DATA}: none, ${source} does not exist"
+    return 0
+  fi
+  (umask 077 && ssh -p "${STD_DATA_PORT}" -o BatchMode=yes -o ConnectTimeout=15 \
+    "${STD_DATA_USER:+${STD_DATA_USER}@}${STD_DATA_HOST}" \
+    "test -f '${source}' || exit 3; cat '${source}'" > "${target}.part") || rc=$?
+  case "${rc}" in
+    0)
+      rm -f "${target}"
+      mv "${target}.part" "${target}"
+      echo "${STD_ENV_DATA}: $(grep -c '^[A-Za-z_]' "${target}" || true) variable(s)"
+      ;;
+    3)
+      rm -f "${target}.part" "${target}"
+      echo "${STD_ENV_DATA}: none, ${STD_DATA_HOST} has no ${source}"
+      ;;
+    *)
+      rm -f "${target}.part"
+      std_stop "could not download ${source} from ${STD_DATA_HOST}: is the VPN up, and does your SSH key work there?"
+      ;;
+  esac
+}
+
 # One published folder of the dev server into the project. On the dev server itself the
 # folder is linked. Anywhere else rsync fetches what changed since the last download and
 # removes what the server no longer has.

@@ -14,6 +14,9 @@ prefix = "10091913"
 trees = ["tree/files:files:web/sites/default/files"]
 
 url = "https://drupal.org.pl"
+# /home-page: the front page node, listed in the sitemap under its alias, answers 301 to /.
+# Drop the line once the node is out of the sitemap (its Simple XML Sitemap setting, content on production).
+warm_allow = ["/home-page"]
 
 [update]
 config = ["drupal_config/sync"]
@@ -47,8 +50,27 @@ compare = true
 
 [[release.jobs]]
 id = "deploy"
-gate = true
 job = "drupal.org.pl/Production/deploy"
 parameters = { GIT_TAG = "{tag}", DRY_RUN = "false" }
 expect = ["deploying: {tag}", "Deploy hook start", "OK: https://[^ ]+ 200, no PHP message"]
+compare = true
+# Last steps of a production release (after the deploy, the tag and the back-merge): warm the
+# caches drush deploy emptied, fail on any 5xx or timeout (.ddev/jenkins/Production/warmup.Jenkinsfile,
+# docs/operations.md). SCOPE=all: the sitemap is small, every page included.
+[[release.jobs]]
+id = "warmup"
+job = "drupal.org.pl/Production/warmup"
+stage = "after_tag"
+parameters = { SCOPE = "all" }
+timeout = 1800
+expect = ["Pages: [0-9]+ in [0-9]+s, not 200: [0-9]+, 5xx or timeout: 0", "Assets 5xx or timeout: 0"]
+compare = true
+# Then a fresh sanitised copy of the released production data for everybody's `ddev download-data`
+# (Development/download-data; waits for the agent lock if the nightly tests hold it).
+[[release.jobs]]
+id = "download-data"
+job = "drupal.org.pl/Development/download-data"
+stage = "after_tag"
+timeout = 7200
+expect = ["Published sanitised data of .* under /opt/internal/drupal\\.org\\.pl"]
 compare = true

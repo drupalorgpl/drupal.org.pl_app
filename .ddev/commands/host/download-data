@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-## Description: Download the sanitised production database and files: ddev download-db, then ddev download-files.
+## Description: Download the sanitised production database and files and the shared test variables: ddev download-db, download-files, download-env.
 ## Usage: download-data
 ## Example: "ddev download-data"
 
@@ -12,3 +12,4 @@ std_no_arguments "$@"
 
 ddev download-db
 ddev download-files
+ddev download-env

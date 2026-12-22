@@ -8,6 +8,11 @@ import { expect, type Page } from '@playwright/test';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
+/** Output of one drush command (the runner is in the web container, drush is on the PATH). */
+export function drush(args: string[]): string {
+  return execFileSync('drush', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+}
+
 /** One value of a SQL query through drush. */
 export function sqlValue(query: string): string {
   return execFileSync('drush', ['sqlq', query], { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -30,4 +35,43 @@ export async function expectNoErrorText(page: Page): Promise<void> {
   for (const marker of ['The website encountered an unexpected error', 'Fatal error:', 'Uncaught ', 'PDOException']) {
     expect(text, `the page shows "${marker}"`).not.toContain(marker);
   }
+}
+
+/** Every row of a one-column SQL query as a list. */
+export function sqlList(query: string): string[] {
+  const out = sqlValue(query);
+  return out === '' ? [] : out.split('\n').map((l) => l.trim());
+}
+
+/** Prefix of every user and node the tests create. */
+export const E2E = 'e2e_';
+export const E2E_TITLE = 'E2E ';
+
+export type TestUser = { uid: string; name: string; mail: string; pass: string };
+
+/** A user with one role, named e2e_<role>_<time>. Delete it with deleteUser(uid). */
+export function createUser(role: string): TestUser {
+  const name = `${E2E}${role}_${Date.now().toString(36)}`;
+  const mail = `${name}@example.invalid`;
+  const pass = `E2e-${Date.now().toString(36)}-Pw1!`;
+  drush(['user:create', name, `--mail=${mail}`, `--password=${pass}`]);
+  drush(['user:role:add', role, name]);
+  const uid = sqlValue(`SELECT uid FROM users_field_data WHERE name = '${name}'`);
+  return { uid, name, mail, pass };
+}
+
+/** Deletes the user by uid (never uid 0 or 1). */
+export function deleteUser(uid: string): void {
+  if (!/^\d+$/.test(uid) || Number(uid) < 2) throw new Error(`refusing to delete uid "${uid}"`);
+  drush(['entity:delete', 'user', uid]);
+}
+
+export function deleteNode(nid: string): void {
+  if (/^\d+$/.test(nid)) drush(['entity:delete', 'node', nid]);
+}
+
+/** Start-of-run sweeper: what a dead run left behind (users e2e_*, nodes "E2E *"). */
+export function sweepLeftovers(): void {
+  for (const nid of sqlList("SELECT nid FROM node_field_data WHERE title LIKE 'E2E %'")) deleteNode(nid);
+  for (const uid of sqlList("SELECT uid FROM users_field_data WHERE name LIKE 'e2e\\_%'")) deleteUser(uid);
 }
