@@ -44,6 +44,7 @@ ci_drupal_env "${BUILD_LETTER}"
 [[ "${BUILD_LETTER}" != workbench-* ]] || ci_tests_env
 ci_basic_auth
 std_step "certificate" ci_certificate "${NAME}"
+ci_composer_patches check
 std_step "ddev start" ci_ddev_start "${NAME}"
 
 snapshots=$(ddev snapshot --list 2>&1 || true)
@@ -61,6 +62,7 @@ case "${BUILD_MODE}" in
     ci_link_dumps
     std_step "ddev build" ddev build
     ci_drop_dumps
+    ci_composer_patches stamp
     ddev snapshot --cleanup --name="${SNAPSHOT}" --yes > /dev/null 2>&1 || true
     std_step "snapshot" ddev snapshot --name="${SNAPSHOT}"
     ;;
@@ -69,6 +71,7 @@ case "${BUILD_MODE}" in
     # DDEV leaves the unpacked snapshot in the container (ddev/ddev#7936), 4 GB a project.
     ddev exec -s db "rm -rf /var/tmp/${SNAPSHOT}-*"
     std_step "ddev build-soft" ddev build-soft
+    ci_composer_patches stamp
     ;;
   skip)
     echo "Skip: DDEV runs on the checkout, nothing was built."

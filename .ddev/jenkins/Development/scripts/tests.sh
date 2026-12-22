@@ -16,6 +16,8 @@
 #
 # Env:    WORKSPACE                   job workspace (set by Jenkins)
 #         CLOUDFLARE_API_TOKEN_DDEV   DNS-01 token for `ddev certbot-dns` (Jenkins credential)
+#         STD_CHECKS_SERIAL           1: the checks of the bot run before the tests, not beside them
+#                                     (default on an agent with 4 CPUs or more: beside)
 #         TESTS_ENV_FILE              NAME=value lines for the web container (Jenkins
 #                                     credential <site>-tests-env, when the project has one)
 set -uo pipefail
@@ -37,20 +39,23 @@ case "${1:-}" in
     std_step "DDEV config" ci_ddev_config "${NAME}"
     ci_tests_env
     std_step "certificate" ci_certificate "${NAME}"
+    ci_composer_patches check
     std_step "ddev start" ddev start
     ci_link_dumps
     # The site keeps its image style derivatives between nights (restore-files): generated
     # files, but making them again cost every run ~20 min.
     STD_KEEP_STYLES=1 std_step "ddev build" ddev build
     ci_drop_dumps
+    ci_composer_patches stamp
     ;;
   run)
     if ! ci_lock_held "${HOLD}"; then
       echo "W: the agent lock of the Build stage is gone: taken again, another job may have run since." >&2
     fi
     ci_lock_keep tests "${HOLD}"
-    # The checks of the bot, then the tests: the bot takes both for the base of a ticket.
-    ci_run_checks
+    # The checks of the bot run beside the tests (the bot takes both for the base of a
+    # ticket); a small agent runs them first (STD_CHECKS_SERIAL, ci_checks_serial of lib.sh).
+    ci_checks_start
     rm -rf tmp/jenkins-junit
     # The nightly runs everything: a project whose `ddev tests` has a shorter gate (--full)
     # and a selection says so in the command; a project without --full has only the one scope.
@@ -72,6 +77,8 @@ case "${1:-}" in
       echo "ddev warm-prod --local: skipped, this checkout has no .ddev/commands/host/warm-prod"
     fi
     [ "${warm}" -gt "${code}" ] && code="${warm}"
+    # The baseline holds the checks: wait for the last of them.
+    ci_checks_wait
     ci_publish_baseline
     exit "${code}"
     ;;

@@ -180,6 +180,54 @@ ci_run_checks() {
   python3 -I "${CI_SCRIPTS}/run-checks.py" "${CI_SCRIPTS}/checks.json" tmp/jenkins-checks || true
 }
 
+# The checks run beside the tests (ci_checks_start .. ci_checks_wait) unless the agent is
+# small: STD_CHECKS_SERIAL=1 in the environment of the job, or fewer than 4 CPUs, runs them
+# first and alone, as before. STD_CHECKS_SERIAL=0 forces the concurrent run.
+ci_checks_serial() {
+  case "${STD_CHECKS_SERIAL:-}" in
+    1) return 0 ;;
+    0) return 1 ;;
+  esac
+  [ "$(nproc 2> /dev/null || echo 4)" -lt 4 ]
+}
+
+# Starts the checks in the background, their console output buffered in
+# tmp/jenkins-checks.log (ci_checks_wait prints it in one piece, so it never mixes with
+# the output of the tests). Serial agent: runs them now and returns when they are done.
+ci_checks_start() {
+  CI_CHECKS_PID=""
+  if ci_checks_serial; then
+    echo "checks of the bot: run before the tests (serial agent)"
+    ci_run_checks
+    return 0
+  fi
+  rm -rf tmp/jenkins-checks
+  mkdir -p tmp
+  python3 -I "${CI_SCRIPTS}/run-checks.py" "${CI_SCRIPTS}/checks.json" tmp/jenkins-checks \
+    > tmp/jenkins-checks.log 2>&1 &
+  CI_CHECKS_PID=$!
+  echo "checks of the bot: started beside the tests (pid ${CI_CHECKS_PID})"
+}
+
+# Waits for the checks of ci_checks_start and prints what they said. Their results are
+# the files of tmp/jenkins-checks, read by the bot as before; a check never fails the job.
+ci_checks_wait() {
+  if [ -n "${CI_CHECKS_PID:-}" ]; then
+    wait "${CI_CHECKS_PID}" || true
+    echo "== checks of the bot"
+    cat tmp/jenkins-checks.log 2> /dev/null || true
+    CI_CHECKS_PID=""
+  fi
+  rm -f tmp/jenkins-checks.log
+}
+
+# Patches of composer on a reused workspace (composer-patches.py): before `ddev start`
+# the patched packages of vendor are dropped when composer.lock or the patches changed
+# since the last install, after a successful build the new state is stored.
+ci_composer_patches() {
+  python3 -I "${CI_SCRIPTS}/composer-patches.py" "$1" "${STD_APP_DIR}"
+}
+
 # No extra host names on the agent: the host names of .ddev/config.yaml are for local
 # work, and a site may treat a name with "www" as production. The names of project.toml
 # `hosts` are the site's own and stay, as <host>.<name> (DDEV appends the project TLD). A

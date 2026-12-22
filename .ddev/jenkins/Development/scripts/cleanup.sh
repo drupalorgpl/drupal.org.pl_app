@@ -5,7 +5,8 @@
 # Frees disk on the agent every night without touching the data of any project on it.
 #
 # Usage:  cleanup.sh images|volumes|projects|leftovers|disk
-#   images    images older than 7 days that no container uses, build cache unused for 7 days
+#   images    images older than 7 days that no container uses, build cache unused for 7 days;
+#             the DDEV and Playwright images of the tests stay (keep_images)
 #   volumes   a volume no container uses and no DDEV project of the agent owns, never one
 #             of a docker compose project. Writes removed-volumes.txt and unused-volumes.txt
 #   projects  removes the DDEV projects in the Development workspaces of this site that no
@@ -23,8 +24,29 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 # archiveArtifacts reads removed-volumes.txt from the workspace root.
 cd "${WORKSPACE}"
 
+# The images the tests need (DDEV's own and the Playwright one) must survive the prune
+# below: it removes every image no container uses once it is 7 days old by its build date,
+# which these are, so every week the nightly tests pulled them again (~75 s). A stopped
+# container makes its image "used": one per kept image, newest tag of each repository
+# (the DDEV version and the Playwright version of today), the holders of the week before
+# replaced. Nothing is pulled or copied. STD_KEEP_IMAGES is an extended regex of
+# repository names to keep.
+keep_images() {
+  local image
+  # shellcheck disable=SC2046
+  docker rm --force $(docker ps --all --quiet --filter label=std.keep-image=1) > /dev/null 2>&1 || true
+  while IFS= read -r image; do
+    [ -n "${image}" ] || continue
+    docker create --label std.keep-image=1 --name "std-keep-$(printf '%s' "${image}" | tr '/:' '--')" "${image}" > /dev/null \
+      && echo "Kept ${image}" || echo "W: could not keep ${image}" >&2
+  done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' \
+    | grep -E "^(${STD_KEEP_IMAGES:-ddev/.*|mcr\.microsoft\.com/playwright}):" | grep -v ':<none>$' \
+    | awk '{ repository = $0; sub(/:[^:]*$/, "", repository); if (!seen[repository]++) print $0 }')
+}
+
 images() {
   ci_lock cleanup
+  keep_images
   echo "== before"; df -h /; docker system df
   std_step "image prune" docker image prune --all --force --filter "until=168h"
   std_step "builder prune" docker builder prune --force --filter "until=168h"
