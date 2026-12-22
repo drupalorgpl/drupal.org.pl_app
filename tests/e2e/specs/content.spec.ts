@@ -29,10 +29,12 @@ test('home page answers 200 and has content', async ({ page }) => {
 for (const type of ['content_page', 'blog_post']) {
   test(`every published ${type} answers 200`, async ({ page }) => {
     const nodes = published(type);
+    // A cold page of CI takes seconds: the budget grows with the number of nodes walked.
+    test.setTimeout(30_000 + nodes.length * 10_000);
     expect(nodes.length, `no published ${type} in the database`).toBeGreaterThan(0);
     const bad: string[] = [];
     for (const n of nodes) {
-      const res = await page.goto(n.path);
+      const res = await page.goto(n.path, { waitUntil: 'domcontentloaded' });
       // The front page node is redirected to / : the final page still has to be 200.
       if (res?.status() !== 200) bad.push(`${n.path} -> ${res?.status()}`);
       else if ((await page.locator('h1').count()) === 0 && (await page.title()) === '') bad.push(`${n.path} has no h1 and no title`);
