@@ -9,10 +9,17 @@ import { drush, expectNoErrorText } from '../support/site';
 
 watchPhpLog();
 
+/**
+ * Cron is no verdict on the code: the database is a copy of production and its last cron run
+ * gets older than 14 days, which core:requirements reports as an error.
+ */
+const LOCAL_REPORTS = ['cron'];
+
 test('core requirements have no error (severity 2)', () => {
   const out = drush(['core:requirements', '--severity=2', '--format=json']);
   const errors = out === '' ? {} : (JSON.parse(out) as Record<string, { title: string; description: string }>);
-  expect(Object.values(errors).map((e) => e.title), 'core:requirements errors').toEqual([]);
+  const own = Object.entries(errors).filter(([key]) => !LOCAL_REPORTS.includes(key)).map(([, e]) => e.title);
+  expect(own, 'core:requirements errors').toEqual([]);
 });
 
 test('no pending database updates', () => {
