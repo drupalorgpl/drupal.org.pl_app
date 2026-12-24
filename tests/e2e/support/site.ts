@@ -29,9 +29,24 @@ export function expectNoPhpErrors(since: number): void {
   expect(Number(errors), 'PHP errors in the log of the site (ddev drush watchdog:show --type=php)').toBe(0);
 }
 
+/**
+ * The text of the page without <pre> and <code>: an article may quote a PHP error there, PHP
+ * and the error messages of Drupal never print one inside.
+ */
+export async function pageText(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    let text = document.body.innerText;
+    for (const el of document.querySelectorAll<HTMLElement>('pre, code')) {
+      // The backtrace <pre> of a Drupal error message stays: the message around it is the fault.
+      if (el.innerText !== '' && !el.classList.contains('backtrace')) text = text.replace(el.innerText, '');
+    }
+    return text;
+  });
+}
+
 /** The page shows no PHP error and no error page of Drupal. */
 export async function expectNoErrorText(page: Page): Promise<void> {
-  const text = await page.locator('body').innerText();
+  const text = await pageText(page);
   for (const marker of ['The website encountered an unexpected error', 'Fatal error:', 'Uncaught ', 'PDOException']) {
     expect(text, `the page shows "${marker}"`).not.toContain(marker);
   }
