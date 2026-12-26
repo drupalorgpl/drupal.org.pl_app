@@ -36,6 +36,8 @@ case "${1:-}" in
     ci_lock_release "${HOLD}"
     ci_lock_keep tests "${HOLD}"
     set -e
+    # The workspace keeps tmp/: a build that fails must not publish the reports of the last run.
+    rm -rf tmp/jenkins-junit tmp/jenkins-checks
     std_step "DDEV config" ci_ddev_config "${NAME}"
     ci_tests_env
     std_step "certificate" ci_certificate "${NAME}"
@@ -44,7 +46,12 @@ case "${1:-}" in
     ci_link_dumps
     # The site keeps its image style derivatives between nights (restore-files): generated
     # files, but making them again cost every run ~20 min.
+    built=${SECONDS}
     STD_KEEP_STYLES=1 std_step "ddev build" ddev build
+    # The release tool reads this line. A build command from before the standard, also that
+    # of an older tag, does not print it. `set -e` stops a failed build above.
+    grep -qs std_begin .ddev/commands/host/build \
+      || echo "ddev build: exit 0 after $((SECONDS - built)) s"
     ci_drop_dumps
     ci_composer_patches stamp
     ;;

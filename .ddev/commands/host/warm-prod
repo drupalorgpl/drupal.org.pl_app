@@ -20,7 +20,10 @@
 #            sitemap URL must answer 200 without a redirect, except the paths of
 #            `warm_allow`; a header / footer / start page only fails on a 5xx or a
 #            timeout. Implies --all and --no-assets. Without a sitemap it checks the pages.
+#            After a 5xx it prints the PHP errors dblog got during the run (`ddev drush`).
 # --junit FILE writes one test case per URL, so a red URL is a failing test of its own.
+# A start page that redirects to another host (a language on a domain of its own): that host is
+# warmed as well, "/" with its header and footer links.
 # Sites (`[[sites]]` of project.toml): --site ID takes the `url` of that site (the first one:
 # the top-level `url`) and, with --local, its DDEV host (`local` prefix: pl.<name>);
 # --each-site runs every site in turn (one --junit file per site: FILE with -<id> before the
@@ -137,7 +140,9 @@ BASE="${BASE%/}"
 [ -n "${BASE}" ] || std_stop "no base URL: set url in project.toml or pass --base."
 
 START=()
-while IFS= read -r one; do START+=("${one}"); done < <(std_toml warm_pages)
+if [ -n "${STD_WARM_MOVED:-}" ]; then START=("/"); else
+  while IFS= read -r one; do START+=("${one}"); done < <(std_toml warm_pages)
+fi
 [ "${#START[@]}" -gt 0 ] || START=("/")
 HEADER="$(std_toml warm_header | head -1)"
 FOOTER="$(std_toml warm_footer | head -1)"
@@ -196,9 +201,100 @@ echo "Checking ${total} pages on ${BASE} (${sitemap} from the sitemap, ${PARALLE
 start=$(date +%s)
 # One argument per call (-n 1), never -I: BSD xargs caps an -I replacement at 255 bytes.
 # No redirect is followed: a sitemap URL that redirects is an error of the sitemap.
+# A curl that times out makes xargs exit 123: its 000 line is the result, the report counts it.
 # shellcheck disable=SC2016
-tr '\n' '\0' < "${TMP}/pages" | xargs -0 -r -P "${PARALLEL}" -n 1 sh -c 'p="${0#* }"; curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o "${TMP}/page.$(echo "${p}" | cksum | cut -d" " -f1).html" -w "%{http_code} %{time_total} ${0}\n" -A "${UA}" "${BASE}${p}"' > "${TMP}/result"
+tr '\n' '\0' < "${TMP}/pages" | xargs -0 -r -P "${PARALLEL}" -n 1 sh -c 'p="${0#* }"; curl -s ${INSECURE} --connect-timeout 10 --max-time 60 -o "${TMP}/page.$(echo "${p}" | cksum | cut -d" " -f1).html" -w "%{http_code} %{time_total} ${0}\n" -A "${UA}" "${BASE}${p}"' > "${TMP}/result" || true
 secs=$(( $(date +%s) - start ))
+
+# A start page that moved to an address of its own (a language with its own domain): that
+# address is warmed in the same way, once each, and never a second time from there.
+MOVED_CODE=0
+if [ "${MODE}" != local ] && [ -z "${STD_WARM_MOVED:-}" ]; then
+  for one in "${START[@]}"; do
+    grep -qxE "30[1278] [0-9.]+ page ${one}" "${TMP}/result" || continue
+    # The last address after the redirects; the same host is an ordinary redirect.
+    to="$(curl -sL ${INSECURE} --max-redirs 5 --proto-redir =https --connect-timeout 10 --max-time 60 -o /dev/null -w '%{url_effective}' -A "${UA}" "${BASE}${one}" || true)"
+    to="$(sed -nE 's#^(https://[^/:?\#]+)(:443)?([/?\#].*)?$#\1#p' <<< "${to}")"
+    [ -n "${to}" ] && [ "${to}" != "${BASE%:443}" ] && echo "${to}"
+  done | sort -u > "${TMP}/moved"
+fi
+
+# Why a page answered 5xx: the PHP errors dblog got during this run. The test site of Jenkins
+# is deleted after the build, so the log is the only place left. Only the type, message, file,
+# line, path and the backtrace without arguments are read: no user, no other variable. Lines
+# start with `@@ `, so whatever else drush prints stays out.
+read -r -d '' ERRORS_PHP <<'PHP' || true
+$say = function (string $line): void { echo "@@ " . mb_substr($line, 0, 300) . "\n"; };
+$db = \Drupal::database();
+if (!$db->schema()->tableExists("watchdog")) {
+  $say("PHP errors not listed: the dblog module is off on this site.");
+  return;
+}
+$clean = function ($text): string {
+  $text = is_scalar($text) ? html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5) : "";
+  $text = preg_replace("~</?[a-zA-Z][^>]*>~", "", $text);
+  // The values of a failed database query, query strings, addresses.
+  $text = preg_replace("~;\s*Array\s*\(.*$~s", "", $text);
+  $text = preg_replace("~\?[\w%.\[\]-]+=[^\s\"\x27)]*~", "", $text);
+  $text = preg_replace("~[\w.+-]+@[\w-]+(\.[\w-]+)+~", "[email]", $text);
+  return trim(preg_replace("~\s+~", " ", str_replace("/var/www/html/", "", $text)));
+};
+$rows = $db->select("watchdog", "w")->fields("w", ["message", "variables", "location"])
+  ->condition("type", "php")->condition("severity", 3, "<=")
+  ->condition("timestamp", time() - STD_SINCE, ">=")
+  ->orderBy("wid", "DESC")->range(0, 2000)->execute();
+$errors = [];
+foreach ($rows as $row) {
+  $vars = @unserialize($row->variables, ["allowed_classes" => FALSE]);
+  $vars = is_array($vars) ? $vars : [];
+  $error = [
+    "type" => $clean($vars["%type"] ?? "PHP"),
+    "message" => $clean($vars["@message"] ?? $row->message),
+    "file" => $clean($vars["%file"] ?? "?") . ":" . $clean($vars["%line"] ?? "?"),
+  ];
+  $key = implode("\n", $error);
+  if (!isset($errors[$key])) {
+    $trace = $vars["@backtrace_string"] ?? "";
+    preg_match_all("~^(#\d+ (?:\[internal function\]|.+?\(\d+\)): [^(\r\n]+)\(~m", is_string($trace) ? $trace : "", $found);
+    $errors[$key] = $error + [
+      "count" => 0,
+      "path" => $clean(parse_url((string) $row->location, PHP_URL_PATH) ?: "/"),
+      "trace" => array_slice($found[1], 0, 5),
+    ];
+  }
+  $errors[$key]["count"]++;
+}
+if (!$errors) {
+  $say("PHP errors: dblog got none during this run (a fatal before the logger of Drupal is only in the log of the web server).");
+  return;
+}
+$say("PHP errors logged during this run (dblog, newest first):");
+foreach (array_slice(array_values($errors), 0, 10) as $error) {
+  $say("  " . $error["type"] . " x" . $error["count"] . ": " . $error["message"]);
+  $say("    at " . $error["file"] . ", e.g. " . $error["path"]);
+  foreach ($error["trace"] as $line) {
+    $say("      " . $clean($line . "()"));
+  }
+}
+if (count($errors) > 10) {
+  $say("  and " . (count($errors) - 10) . " more distinct errors");
+}
+PHP
+
+# Never changes the exit code: a failure is one line saying why the errors are missing.
+php_errors() {
+  local out code=0 why
+  # The age of the run, not its start: the clock of the container may differ from the host's.
+  out="$(cd "${DDEV_APPROOT:-.}" && ddev drush --uri="${BASE}" php:eval \
+    "${ERRORS_PHP/STD_SINCE/$((SECONDS - STD_STARTED + 1))}" < /dev/null 2> "${TMP}/drush.err")" || code=$?
+  if grep -q '^@@ ' <<< "${out}"; then
+    sed -n 's/^@@ //p' <<< "${out}"
+    return 0
+  fi
+  # ddev repeats the whole command in its `Failed to ...` line: that one says nothing.
+  why="$(awk '!/^Failed to / && NF {print substr($0, 1, 200); exit}' "${TMP}/drush.err")"
+  echo "PHP errors not listed: ddev drush exit ${code}${why:+, ${why}}"
+}
 
 # Result lines: `<status> <seconds> <kind> <path>`; curl prints 000 for a timeout.
 allowed() { local one; for one in ${ALLOW[@]+"${ALLOW[@]}"}; do [ "$1" = "${one}" ] && return 0; done; return 1; }
@@ -227,6 +323,7 @@ if [ "${failed}" -gt 0 ]; then
   echo "FAILED pages:"
   awk '{print "  " $1 "  " $3 ($2 == "sitemap" ? "  (sitemap)" : "")}' "${TMP}/failed"
 fi
+if [ "${MODE}" = local ] && grep -q '^5' "${TMP}/failed"; then php_errors; fi
 echo "Slowest (cold renders):"
 # awk reads the whole sort output: `| head` would end the script on SIGPIPE under pipefail.
 sort -k2 -rn "${TMP}/result" | awk 'NR <= 5 {printf "  %5.2fs  %s\n", $2, $4}'
@@ -250,9 +347,20 @@ if [ -n "${JUNIT}" ]; then
   echo "JUnit: ${JUNIT}"
 fi
 
+if [ -s "${TMP}/moved" ]; then
+  args=(--parallel "${PARALLEL}")
+  [ "${MODE}" = ci ] && args+=(--ci)
+  [ "${ASSETS}" -eq 1 ] || args+=(--no-assets)
+  [ "${IMAGES}" -eq 1 ] && args+=(--images)
+  while IFS= read -r one; do
+    echo "== A start page moved to ${one}"
+    STD_WARM_MOVED=1 bash "$0" "${args[@]}" --base "${one}" < /dev/null || MOVED_CODE=1
+  done < "${TMP}/moved"
+fi
+
 if [ "${ASSETS}" -ne 1 ]; then
   [ "${failed}" -gt 0 ] && exit 1
-  exit 0
+  exit "${MOVED_CODE}"
 fi
 
 # 2. Assets of those pages: CSS / JS aggregates (also generates the files that were never
@@ -293,7 +401,7 @@ if [ "${MODE}" = ci ]; then
   echo "Assets 5xx or timeout: ${assets5}"
   if [ "${assets5}" -gt 0 ]; then echo "FAILED assets (5xx / timeout):"; sed 's/^\([^|]*\)|/  \1  /' "${TMP}/assets.5xx"; fi
   [ "${failed}" -gt 0 ] || [ "${assets5}" -gt 0 ] && exit 1
-  exit 0
+  exit "${MOVED_CODE}"
 fi
 [ "${failed}" -gt 0 ] || [ "${asset_err}" -gt 0 ] || [ "${short}" -gt 0 ] && exit 1
-exit 0
+exit "${MOVED_CODE}"
