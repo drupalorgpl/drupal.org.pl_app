@@ -38,7 +38,8 @@ composer() { php -d allow_url_fopen=On "${HOME}/bin/composer" "$@" < /dev/null; 
 # GitHub over SSH with the deployment key of the account (a read-only deploy key of the
 # repository) and pinned host keys (https://api.github.com/meta).
 KNOWN="$(mktemp)"
-trap 'rm -f "${KNOWN}"' EXIT
+HELPERS="$(mktemp -d)"
+trap 'rm -rf "${KNOWN}" "${HELPERS}"' EXIT
 cat > "${KNOWN}" << 'KEYS'
 github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
 github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
@@ -139,8 +140,11 @@ case "${STEP}" in
     equivalent=""
     warning=""
     if [ -n "${items}" ]; then
+      # The script comes from the job (EQUIVALENT_PHP, base64), not from the deployed tag, which
+      # may be older than this job.
+      echo "${EQUIVALENT_PHP:-}" | base64 -d > "${HELPERS}/config-equivalent.php" || true
       # shellcheck disable=SC2086  # item names have no spaces; one argument each
-      if out="$(drush php:script .ddev/jenkins/Production/scripts/config-equivalent.php -- ${items} 2> /dev/null)" \
+      if out="$(drush php:script "${HELPERS}/config-equivalent.php" -- ${items} 2> /dev/null)" \
         && [ "$(echo "${out}" | tail -n 1)" = "CONFIG_EQUIVALENT_DONE" ]; then
         equivalent="$(echo "${out}" | grep -E '^= [A-Za-z0-9_][A-Za-z0-9_.:-]* (order|type|empty)(,(order|type|empty))*$' || true)"
       else

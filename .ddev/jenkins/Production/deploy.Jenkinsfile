@@ -104,7 +104,11 @@ jobs="${WORKSPACE}/.ddev/jenkins/Production"
 ssh -T -i "${SSH_KEY}" -p "${PROD_PORT}" \
   -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="${jobs}/known_hosts" \
-  "${PROD}" bash -s -- "${STEP}" "${SITE}" "${STEP_TAG:-}" < "${jobs}/scripts/deploy.sh" 2>&1 | tee step.log
+  "${PROD}" bash -s -- "${STEP}" "${SITE}" "${STEP_TAG:-}" 2>&1 < <(
+    # The deployed tag may not have this script yet: it goes along, as the first line.
+    printf 'EQUIVALENT_PHP=%s\\n' "$(base64 < "${jobs}/scripts/config-equivalent.php" | tr -d '\\n')"
+    cat "${jobs}/scripts/deploy.sh"
+  ) | tee step.log
 '''
     }
   }
